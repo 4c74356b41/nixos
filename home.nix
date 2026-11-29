@@ -5,19 +5,87 @@
   isLaptop,
   antigravity-nix,
   openclawPackage,
+  openclawGroqPlugin,
   # nixpkgs-unstable,
   ...
 }:
 let
   openclawStateDir = "${config.home.homeDirectory}/.openclaw";
-  openclawConfig = pkgs.writeText "openclaw-initial.json" (
+  openclaw = pkgs.writeShellScriptBin "openclaw" ''
+    export OPENCLAW_NIX_MODE="''${OPENCLAW_NIX_MODE:-0}"
+    export PATH="${
+      lib.makeBinPath [
+        pkgs.codex
+        pkgs.claude-code
+      ]
+    }''${PATH:+:$PATH}"
+    exec ${lib.getExe' openclawPackage "openclaw"} "$@"
+  '';
+  openclawConfigPython = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.json5 ]);
+  openclawConfig = pkgs.writeText "openclaw-managed.json" (
     builtins.toJSON {
       gateway = {
         mode = "local";
         bind = "loopback";
         auth.mode = "token";
       };
-      plugins.entries.telegram.enabled = true;
+      # OpenRouter: free models only (`openrouter/free` routes to free models only).
+      agents.defaults =
+        let
+          freeModels = [
+            "openrouter/openrouter/free"
+            "openrouter/google/gemma-4-31b-it:free"
+            "openrouter/google/gemma-4-26b-a4b-it:free"
+            "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+          ];
+        in
+        {
+          model = {
+            primary = "openrouter/openrouter/free";
+            fallbacks = [
+              "openrouter/google/gemma-4-31b-it:free"
+              "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+            ];
+          };
+          utilityModel = "openrouter/google/gemma-4-26b-a4b-it:free";
+          modelPolicy.allow = freeModels ++ [
+            "anthropic/*"
+            "google/gemini-3.5-flash-lite"
+            "openai/gpt-6-astra"
+          ];
+          models = lib.genAttrs freeModels (_: { }) // {
+            "anthropic/*".agentRuntime.id = "claude-cli";
+            "google/gemini-3.5-flash-lite" = { };
+            "openai/gpt-6-astra".agentRuntime.id = "codex";
+          };
+        };
+      models.providers.groq = {
+        baseUrl = "https://api.groq.com/openai/v1";
+        api = "openai-completions";
+        apiKey = {
+          source = "env";
+          provider = "default";
+          id = "GROQ_API_KEY";
+        };
+        models = [
+          {
+            id = "openai/gpt-oss-20b";
+            name = "GPT-OSS 20B (Groq)";
+            reasoning = true;
+            input = [ "text" ];
+            contextWindow = 131072;
+            maxTokens = 4096;
+          }
+        ];
+      };
+      plugins = {
+        load.paths = [ "${openclawGroqPlugin}" ];
+        entries = {
+          codex.enabled = true;
+          groq.enabled = true;
+          telegram.enabled = true;
+        };
+      };
       channels.telegram = {
         enabled = true;
         tokenFile = "${openclawStateDir}/telegram-token";
@@ -32,20 +100,91 @@ let
     cd ${lib.escapeShellArg openclawStateDir}
     umask 077
 
-    if [ ! -e .env ]; then
+    if [ ! -f .env ] || ! ${pkgs.gnugrep}/bin/grep -q '^OPENCLAW_GATEWAY_TOKEN=.' .env; then
       tmp=$(${pkgs.coreutils}/bin/mktemp .env.XXXXXXXX)
       trap '${pkgs.coreutils}/bin/rm -f "$tmp"' EXIT
       {
+        if [ -f .env ]; then
+          ${pkgs.coreutils}/bin/cat .env
+          printf '\n'
+        fi
         printf 'OPENCLAW_GATEWAY_TOKEN='
         ${lib.getExe pkgs.openssl} rand -hex 32
       } > "$tmp"
-      ${pkgs.coreutils}/bin/mv --no-clobber -- "$tmp" .env
+      ${pkgs.coreutils}/bin/mv -fT -- "$tmp" .env
     fi
 
-    # Leave OpenClaw's config writable for model setup and later CLI changes.
-    if [ ! -e openclaw.json ]; then
-      ${pkgs.coreutils}/bin/install -m 600 ${openclawConfig} openclaw.json
-    fi
+    ${lib.getExe' openclawConfigPython "python3"} - ${openclawConfig} <<'PY'
+    import json
+    import os
+    from pathlib import Path
+    import sys
+    from tempfile import NamedTemporaryFile
+
+    import json5
+
+
+    def merge(existing, managed):
+        result = dict(existing) if isinstance(existing, dict) else {}
+        for key, value in managed.items():
+            result[key] = merge(result.get(key), value) if isinstance(value, dict) else value
+        return result
+
+
+    def has_groq_key():
+        if os.environ.get("GROQ_API_KEY"):
+            return True
+        value = ""
+        for line in Path(".env").read_text().splitlines():
+            key, separator, entry = line.partition("=")
+            if separator and key.split() in (["GROQ_API_KEY"], ["export", "GROQ_API_KEY"]):
+                value = entry.split("#", 1)[0].strip().strip("\"'").strip()
+        return bool(value)
+
+
+    config_path = Path("openclaw.json")
+    current = json5.loads(config_path.read_text()) if config_path.exists() else {}
+    if not isinstance(current, dict):
+        raise ValueError("OpenClaw configuration must contain a JSON5 object")
+    managed = json.loads(Path(sys.argv[1]).read_text())
+    groq = managed["models"]["providers"].pop("groq")
+    groq_model = "groq/" + groq["models"][0]["id"]
+    (groq_plugin_path,) = managed["plugins"].pop("load")["paths"]
+
+    # The Nix allowlist replaces the live one. Pairing and other local settings are preserved.
+    result = merge(current, managed)
+    plugin_load = result["plugins"].get("load", {})
+    # Prefer the declared plugin and drop its store paths from earlier generations.
+    other_paths = [
+        path
+        for path in plugin_load.get("paths", [])
+        if path != groq_plugin_path and not (
+            Path(path).parent == Path("/nix/store")
+            and Path(path).name.split("-", 1)[-1].startswith("openclaw-runtime-plugin-groq-")
+        )
+    ]
+    result["plugins"]["load"] = {**plugin_load, "paths": [groq_plugin_path, *other_paths]}
+
+    providers = result["models"]["providers"]
+    defaults = result["agents"]["defaults"]
+    if has_groq_key():
+        providers["groq"] = groq
+        defaults["models"].setdefault(groq_model, {})
+        defaults["modelPolicy"]["allow"].append(groq_model)
+    else:
+        providers.pop("groq", None)
+        defaults["models"].pop(groq_model, None)
+
+    if result != current:
+        with NamedTemporaryFile(mode="w", dir=".", prefix=".openclaw-config.", delete=False) as temporary:
+            try:
+                json.dump(result, temporary, indent=2)
+                temporary.write("\n")
+                temporary.close()
+                os.replace(temporary.name, config_path)
+            finally:
+                Path(temporary.name).unlink(missing_ok=True)
+    PY
   '';
 in
 {
@@ -133,7 +272,7 @@ in
         # defined in configuration.nix
         # helium
       ]
-      ++ lib.optional (openclawPackage != null) openclawPackage
+      ++ lib.optional (openclawPackage != null) openclaw
       ++ (lib.optional isLaptop pkgs.brightnessctl)
       ++ (lib.optionals (!isLaptop) [
         pkgs.android-studio
@@ -150,7 +289,7 @@ in
     Service = {
       WorkingDirectory = openclawStateDir;
       ExecStartPre = initializeOpenclaw;
-      ExecStart = "${lib.getExe' openclawPackage "openclaw"} gateway run";
+      ExecStart = "${lib.getExe' openclaw "openclaw"} gateway run";
       Restart = "on-failure";
       RestartSec = 5;
       UMask = "0077";

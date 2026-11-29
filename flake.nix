@@ -54,6 +54,7 @@
                 isLaptop = true;
                 inherit antigravity-nix;
                 openclawPackage = null;
+                openclawGroqPlugin = null;
               };
             }
           ];
@@ -76,6 +77,7 @@
                 isLaptop = false;
                 inherit antigravity-nix;
                 openclawPackage = nix-openclaw.packages.x86_64-linux.openclaw;
+                openclawGroqPlugin = nix-openclaw.packages.x86_64-linux.openclaw-runtime-plugin-groq;
               };
               home-manager.users.sway = import ./home.nix;
             }
