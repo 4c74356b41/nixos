@@ -345,6 +345,28 @@
       function dxi($image) { podman run --rm -it $image bash }
       function dxe($image) { podman run --rm -d --entrypoint '/bin/bash' $image -c 'sleep 1000000' }
 
+      # nix
+      function Get-NixGitHubToken {
+        # asks the git credential helper (KeePassXC) for the GitHub PAT
+        $out = "protocol=https`nhost=github.com`nusername=4c74356b41`n`n" | git credential fill
+        $line = $out | Where-Object { $_ -like 'password=*' }
+        if (-not $line) { throw 'No GitHub token from git credential helper (is KeePassXC unlocked?)' }
+        $line -replace '^password=', '''
+      }
+      # runs as user: only writes flake.lock in the repo, so no root needed
+      function nxsflake {
+        $env:NIX_CONFIG = "access-tokens = github.com=$(Get-NixGitHubToken)"
+        Push-Location "$HOME/personal/nixos"
+        try { nix flake update @args }
+        finally { Pop-Location; Remove-Item Env:NIX_CONFIG -ErrorAction SilentlyContinue }
+      }
+      # evaluates/builds as user, --sudo elevates only for activation
+      function nxsswitch {
+        Push-Location "$HOME/personal/nixos"
+        try { nixos-rebuild switch --sudo --flake . @args }
+        finally { Pop-Location }
+      }
+
       # kubernetes
       New-BashStyleAlias kk   'kubectl config @args'
       New-BashStyleAlias kkg  'kubectl config get-contexts @args'

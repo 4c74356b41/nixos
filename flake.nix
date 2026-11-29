@@ -12,10 +12,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # hermes-agent = {
-    #   url = "github:NousResearch/hermes-agent";
-    #   inputs.nixpkgs.follows = "nixpkgs-unstable";
-    # };
+    nix-openclaw.url = "github:openclaw/nix-openclaw/e168a3af779276b2484b9bea74e6acc276ca7f43";
 
     nix-flatpak = {
       url = "github:gmodena/nix-flatpak/440818969ac2cbd77bfe025e884d0aa528991374";
@@ -35,7 +32,7 @@
       helium-flake,
       nix-flatpak,
       antigravity-nix,
-      # hermes-agent,
+      nix-openclaw,
       ...
     }:
     {
@@ -56,6 +53,7 @@
               home-manager.extraSpecialArgs = {
                 isLaptop = true;
                 inherit antigravity-nix;
+                openclawPackage = null;
               };
             }
           ];
@@ -69,20 +67,15 @@
             ./desktop/hardware.nix
             nix-flatpak.nixosModules.nix-flatpak
             home-manager.nixosModules.home-manager
-            # hermes-agent.nixosModules.default
             {
               networking.hostName = "desktop";
-              # users.users.sway.extraGroups = [ "hermes" ];
-              # services.hermes-agent = {
-              #   enable = true;
-              #   addToSystemPackages = true;
-              #   settings = { };
-              # };
+              services.tailscale.enable = true;
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
               home-manager.extraSpecialArgs = {
                 isLaptop = false;
                 inherit antigravity-nix;
+                openclawPackage = nix-openclaw.packages.x86_64-linux.openclaw;
               };
               home-manager.users.sway = import ./home.nix;
             }

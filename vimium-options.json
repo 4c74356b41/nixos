@@ -1,0 +1,21 @@
+{
+  "exclusionRules": [
+    {
+      "passKeys": "",
+      "pattern": "https://openfront.io/*"
+    },
+    {
+      "passKeys": "",
+      "pattern": "https://www.linkedin.com/games/*"
+    },
+    {
+      "passKeys": "",
+      "pattern": "https?://wow.aethus.pl/*"
+    }
+  ],
+  "keyMappings": "unmapAll\nmap o LinkHints.activateMode\nmap i LinkHints.activateModeToOpenInNewTab\nmap ; Vomnibar.activate\nmap ' Vomnibar.activateInNewTab\nmap p removeTab\nmap m mainFrame\nmap k goBack\nmap l goForward\nmap [ previousTab\nmap ] nextTab\nmap <insert> focusInput\nmap / enterFindMode\nmap . performFind\nmap , performBackwardsFind",
+  "ignoreKeyboardLayout": true,
+  "linkHintCharacters": "poilkm;",
+  "userDefinedLinkHintCss": "div.internalVimiumHintMarker {\n  background: #ffe14d !important;\n  color: #000 !important;\n  border: 2px solid #000 !important;\n  border-radius: 4px !important;\n  font-weight: bold !important;\n  font-size: 20px !important;\n  padding: 2px 5px !important;\n}",
+  "settingsVersion": "2.4.2"
+}

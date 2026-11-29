@@ -1,0 +1,33 @@
+unmapAll
+
+# All keys are lowercase or unshifted on purpose: uppercase letters in Vimium mean Shift+key.
+
+# Links
+map o LinkHints.activateMode
+map i LinkHints.activateModeToOpenInNewTab
+
+# Open URL / search / history / bookmarks
+map ; Vomnibar.activate
+map ' Vomnibar.activateInNewTab
+
+# Close tab
+map p removeTab
+
+# Focus top-level page (out of iframes)
+map m mainFrame
+
+# Back / forward
+map k goBack
+map l goForward
+
+# Tabs
+map [ previousTab
+map ] nextTab
+
+# Focus text fields
+map <insert> focusInput
+
+# Find on page
+map / enterFindMode
+map . performFind
+map , performBackwardsFind

@@ -90,7 +90,7 @@ in
       input = {
         "type:keyboard" = {
           xkb_layout = "us,ru";
-          xkb_options = "grp:win_space_toggle,caps:hyper";
+          xkb_options = "grp:win_space_toggle,caps:hyper,lv3:menu_switch";
         };
         "type:pointer" = {
           left_handed = "enabled";
@@ -111,17 +111,17 @@ in
       workspaceOutputAssign =
         if isLaptop then
           mkWorkspaceOutputs {
-            "eDP-1" = lib.range 1 4;
-            "DP-1" = lib.range 5 8;
+            "eDP-1" = lib.range 1 6; # Win + Home/PgUp/End/PgDn/Ins/Del
+            "DP-1" = lib.range 7 12; # Caps + Home/PgUp/End/PgDn/Ins/Del
           }
         else
           mkWorkspaceOutputs {
-            "DP-7" = lib.range 1 4; # Win + 1..4 on DP-7 (Right)
-            "HDMI-A-1" = lib.range 5 8; # Caps + Q..R on HDMI-A-1 (Left)
+            "DP-7" = lib.range 1 6; # Win + Home/PgUp/End/PgDn/Ins/Del (Right)
+            "HDMI-A-1" = lib.range 7 12; # Caps + Home/PgUp/End/PgDn/Ins/Del (Left)
           };
 
       assigns = {
-        # Right Monitor (DP-7, Win + 1..4):
+        # First monitor (Win + nav, workspaces 1-6):
         "1" = [ { app_id = "foot"; } ];
         "2" = [
           { app_id = "org.telegram.desktop"; }
@@ -133,11 +133,11 @@ in
         ];
         "4" = [ { app_id = "org.ksnip.ksnip"; } ];
 
-        # Left Monitor (HDMI-A-1, Caps + Q..R):
-        "5" = [ { app_id = "code"; } ];
-        "6" = [ { app_id = "helium"; } ];
-        "7" = [ { app_id = "microsoft-edge"; } ];
-        "8" = [ { app_id = "org.gnome.Boxes"; } ];
+        # Second monitor (Caps + nav, workspaces 7-12):
+        "7" = [ { app_id = "code"; } ];
+        "8" = [ { app_id = "helium"; } ];
+        "9" = [ { app_id = "microsoft-edge"; } ];
+        "10" = [ { app_id = "org.gnome.Boxes"; } ];
       };
 
       floating = {
@@ -179,22 +179,45 @@ in
           "${mod}+Shift+Down" = "move down";
           "${mod}+Shift+Up" = "move up";
           "${mod}+Shift+Right" = "move right";
-          "${mod}+1" = "workspace number 1";
-          "${mod}+2" = "workspace number 2";
-          "${mod}+3" = "workspace number 3";
-          "${mod}+4" = "workspace number 4";
-          "${caps}+q" = "workspace number 5";
-          "${caps}+w" = "workspace number 6";
-          "${caps}+e" = "workspace number 7";
-          "${caps}+r" = "workspace number 8";
-          "${mod}+Shift+1" = "move container to workspace number 1";
-          "${mod}+Shift+2" = "move container to workspace number 2";
-          "${mod}+Shift+3" = "move container to workspace number 3";
-          "${mod}+Shift+4" = "move container to workspace number 4";
-          "${caps}+Shift+q" = "move container to workspace number 5";
-          "${caps}+Shift+w" = "move container to workspace number 6";
-          "${caps}+Shift+e" = "move container to workspace number 7";
-          "${caps}+Shift+r" = "move container to workspace number 8";
+          # Win (Mod4) + nav: first monitor, workspaces 1-6
+          "${mod}+Prior" = "workspace number 1";
+          "${mod}+Next" = "workspace number 2";
+          "${mod}+Home" = "workspace number 3";
+          "${mod}+End" = "workspace number 4";
+          "${mod}+Insert" = "workspace number 5";
+          "${mod}+Delete" = "workspace number 6";
+          "${mod}+Shift+Prior" = "move container to workspace number 1";
+          "${mod}+Shift+Next" = "move container to workspace number 2";
+          "${mod}+Shift+Home" = "move container to workspace number 3";
+          "${mod}+Shift+End" = "move container to workspace number 4";
+          "${mod}+Shift+Insert" = "move container to workspace number 5";
+          "${mod}+Shift+Delete" = "move container to workspace number 6";
+          # Caps (Hyper/Mod3) + nav: second monitor, workspaces 7-12
+          "${caps}+Prior" = "workspace number 7";
+          "${caps}+Next" = "workspace number 8";
+          "${caps}+Home" = "workspace number 9";
+          "${caps}+End" = "workspace number 10";
+          "${caps}+Insert" = "workspace number 11";
+          "${caps}+Delete" = "workspace number 12";
+          "${caps}+Shift+Prior" = "move container to workspace number 7";
+          "${caps}+Shift+Next" = "move container to workspace number 8";
+          "${caps}+Shift+Home" = "move container to workspace number 9";
+          "${caps}+Shift+End" = "move container to workspace number 10";
+          "${caps}+Shift+Insert" = "move container to workspace number 11";
+          "${caps}+Shift+Delete" = "move container to workspace number 12";
+          # Menu (lv3 -> Mod5) + nav: same workspaces as Win/Caps, backup set
+          "Mod5+Prior" = "workspace number 1";
+          "Mod5+Home" = "workspace number 2";
+          "Mod5+Insert" = "workspace number 3";
+          "Mod5+Next" = "workspace number 7";
+          "Mod5+End" = "workspace number 8";
+          "Mod5+Delete" = "workspace number 9";
+          "Mod5+Shift+Prior" = "move container to workspace number 1";
+          "Mod5+Shift+Home" = "move container to workspace number 2";
+          "Mod5+Shift+Insert" = "move container to workspace number 3";
+          "Mod5+Shift+Next" = "move container to workspace number 7";
+          "Mod5+Shift+End" = "move container to workspace number 8";
+          "Mod5+Shift+Delete" = "move container to workspace number 9";
           "${mod}+s" = "layout stacking";
           "${mod}+w" = "layout tabbed";
           "${mod}+e" = "layout toggle split";
