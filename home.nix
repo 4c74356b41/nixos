@@ -59,6 +59,8 @@ let
               "claude"
             ];
             maxChildrenPerAgent = 2;
+            # Default reasoning effort for Codex/Claude hand-offs (models are set in AGENTS.md).
+            thinking = "medium";
           };
           modelPolicy.allow = freeModels ++ [
             "anthropic/*"
@@ -139,6 +141,9 @@ let
         ];
         # Code Mode (tools via generated JS) kept failing with Gemini; call tools directly.
         codeMode.enabled = false;
+        # Small tool set: expose sessions_spawn directly. Behind Tool Search, Flash-Lite
+        # sometimes searched for it, never called it, and claimed the task was sent.
+        toolSearch = false;
         # Voice messages: Groq Whisper only (free tier), no paid fallback.
         media = {
           models = [
