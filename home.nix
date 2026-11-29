@@ -13,6 +13,8 @@ let
   openclawStateDir = "${config.home.homeDirectory}/.openclaw";
   openclaw = pkgs.writeShellScriptBin "openclaw" ''
     export OPENCLAW_NIX_MODE="''${OPENCLAW_NIX_MODE:-0}"
+    # The Claude ACP adapter bundles a generic-linux `claude` binary that NixOS can't run.
+    export CLAUDE_CODE_EXECUTABLE="${lib.getExe pkgs.claude-code}"
     export PATH="${
       lib.makeBinPath [
         pkgs.codex
@@ -40,14 +42,24 @@ let
           ];
         in
         {
+          # Cheap front-end: decodes (voice) requests and dispatches real work to Codex/Claude via ACP.
           model = {
-            primary = "openrouter/openrouter/free";
+            primary = "google/gemini-3.5-flash-lite";
             fallbacks = [
+              "openrouter/openrouter/free"
               "openrouter/google/gemma-4-31b-it:free"
-              "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
             ];
           };
-          utilityModel = "openrouter/google/gemma-4-26b-a4b-it:free";
+          utilityModel = "google/gemini-3.5-flash-lite";
+          # No native (Gemini) sub-agents: every spawn must target codex/claude, i.e. go to ACP.
+          subagents = {
+            requireAgentId = true;
+            allowAgents = [
+              "codex"
+              "claude"
+            ];
+            maxChildrenPerAgent = 2;
+          };
           modelPolicy.allow = freeModels ++ [
             "anthropic/*"
             "google/gemini-3.5-flash-lite"
@@ -84,7 +96,25 @@ let
           codex.enabled = true;
           groq.enabled = true;
           telegram.enabled = true;
+          # Headless ACP sessions can't show permission prompts, so the harness
+          # must auto-approve. Only the owner (Telegram pairing) can trigger them.
+          acpx = {
+            enabled = true;
+            config = {
+              permissionMode = "approve-all";
+              nonInteractivePermissions = "fail";
+            };
+          };
         };
+      };
+      acp = {
+        enabled = true;
+        backend = "acpx";
+        allowedAgents = [
+          "codex"
+          "claude"
+        ];
+        defaultAgent = "codex";
       };
       channels.telegram = {
         enabled = true;
@@ -92,7 +122,35 @@ let
         dmPolicy = "pairing";
         groupPolicy = "disabled";
       };
-      tools.profile = "minimal";
+      tools = {
+        profile = "minimal";
+        # Only extra tool the front-end needs: hand work off to Codex/Claude.
+        # sessions_spawn hands work to Codex/Claude. OpenClaw only allows runtime="acp"
+        # when the requester itself holds these file/exec tools (no privilege escalation);
+        # AGENTS.md tells the front-end not to use them directly.
+        alsoAllow = [
+          "sessions_spawn"
+          "read"
+          "write"
+          "edit"
+          "apply_patch"
+          "exec"
+          "process"
+        ];
+        # Code Mode (tools via generated JS) kept failing with Gemini; call tools directly.
+        codeMode.enabled = false;
+        # Voice messages: Groq Whisper only (free tier), no paid fallback.
+        media = {
+          models = [
+            {
+              provider = "groq";
+              model = "whisper-large-v3-turbo";
+              capabilities = [ "audio" ];
+            }
+          ];
+          audio.enabled = true;
+        };
+      };
     }
   );
   initializeOpenclaw = pkgs.writeShellScript "initialize-openclaw" ''
