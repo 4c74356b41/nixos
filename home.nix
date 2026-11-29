@@ -153,7 +153,13 @@ let
               capabilities = [ "audio" ];
             }
           ];
-          audio.enabled = true;
+          audio = {
+            enabled = true;
+            # Post the raw transcript to the chat before the agent runs, so forwarded
+            # voice notes double as speech-to-text (AGENTS.md: forwarded => NO_REPLY).
+            echoTranscript = true;
+            echoFormat = "📝 {transcript}";
+          };
         };
       };
     }
