@@ -29,6 +29,23 @@ in
     config = {
       modifier = "Mod4";
       terminal = "foot";
+      window.border = 1;
+      floating.border = 1;
+
+      colors.focused = {
+        border = "#ff4359";
+        background = "#942537";
+        text = "#fff2f4";
+        indicator = "#ff6b7b";
+        childBorder = "#ff4359";
+      };
+
+      window.commands = [
+        {
+          criteria.app_id = "^(code|helium|microsoft-edge)$";
+          command = "border normal 5";
+        }
+      ];
 
       menu = "rofi -show combi -combi-modes drun,run -modes combi";
 

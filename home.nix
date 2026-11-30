@@ -317,6 +317,7 @@ in
         # istioctl
 
         azure-cli
+        databricks-cli
         terraform
         tflint
 

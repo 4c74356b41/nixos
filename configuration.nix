@@ -5,6 +5,18 @@
   helium-flake,
   ...
 }:
+let
+  isDesktop = config.networking.hostName == "desktop";
+  balancioDirectory = "${config.users.users.sway.home}/personal/balancio";
+  balancioFiles = [
+    "index.html"
+    "finances.json"
+    "btc-plan.js"
+    "farside-flows.js"
+    "btc-history.js"
+    "cycle-valuation.js"
+  ];
+in
 {
   imports = [
     helium-flake.nixosModules.default
@@ -56,12 +68,30 @@
         "DownloadDirectory" = "/home/sway/downloads";
         "ManagedBookmarks" = [
           { toplevel_name = "Managed"; }
-          { name = "нщгегиу"; url = "https://youtube.com"; }
-          { name = "срфепзе"; url = "https://chatgpt.com"; }
-          { name = "сдфгву"; url = "https://claude.ai"; }
-          { name = "пощпду"; url = "https://google.com"; }
-          { name = "вуузыуул"; url = "https://chat.deepseek.com"; }
-          { name = "пощпду фш"; url = "https://gemini.google.com/app?hl=ru"; }
+          {
+            name = "нщгегиу";
+            url = "https://youtube.com";
+          }
+          {
+            name = "срфепзе";
+            url = "https://chatgpt.com";
+          }
+          {
+            name = "сдфгву";
+            url = "https://claude.ai";
+          }
+          {
+            name = "пощпду";
+            url = "https://google.com";
+          }
+          {
+            name = "вуузыуул";
+            url = "https://chat.deepseek.com";
+          }
+          {
+            name = "пощпду фш";
+            url = "https://gemini.google.com/app?hl=ru";
+          }
         ];
         "DefaultSearchProviderEnabled" = true;
         "DefaultSearchProviderSearchURL" = "https://www.google.com/search?q={searchTerms}";
@@ -75,6 +105,8 @@
           "hipncndjamdcmphkgngojegjblibadbe" # freeplanetvpn
           "ponfpcnoihfmfllpaingbgckeeldkhle" # enhancer for youtube
           "dbepggeogbaibhgnhhndojpepiihcmeb" # vimium
+          "fcoeoabgfenejglbffodgkkbkcdhcgfn" # claude
+          "acmacodkjbdgmoleebolmdjonilkdbch" # rabby wallet
         ];
       };
       flags = [
@@ -89,28 +121,6 @@
   security.rtkit.enable = true;
 
   services = {
-    caddy = lib.mkIf (config.networking.hostName == "desktop") {
-      enable = true;
-      openFirewall = false;
-      enableReload = false;
-      globalConfig = "admin off";
-      virtualHosts."http://:18420" = {
-        listenAddresses = [ "127.0.0.1" ];
-        extraConfig = ''
-          root * /srv/balancio
-
-          @assets path / /index.html /finances.json /btc-plan.js /farside-flows.js /btc-history.js /cycle-valuation.js
-          handle @assets {
-            header Cache-Control "private, no-store"
-            file_server
-          }
-
-          handle {
-            respond 404
-          }
-        '';
-      };
-    };
     speechd = {
       enable = false;
     };
@@ -166,10 +176,37 @@
     wlr.enable = true;
   };
 
-  systemd.services.caddy = lib.mkIf (config.networking.hostName == "desktop") {
-    serviceConfig.BindReadOnlyPaths = [
-      "${config.users.users.sway.home}/personal/balancio:/srv/balancio"
-    ];
+  systemd.services.balancio-serve = lib.mkIf isDesktop {
+    description = "Publish Balancio files through Tailscale Serve";
+    wantedBy = [ "multi-user.target" ];
+    requires = [ "tailscaled.service" ];
+    after = [ "tailscaled.service" ];
+    unitConfig.RequiresMountsFor = balancioDirectory;
+    serviceConfig = {
+      Type = "oneshot";
+      StateDirectory = "balancio-serve";
+      StateDirectoryMode = "0700";
+    };
+    script = ''
+      source=${lib.escapeShellArg balancioDirectory}
+      for name in ${lib.escapeShellArgs balancioFiles}; do
+        if [ ! -f "$source/$name" ] || [ -L "$source/$name" ]; then
+          printf 'Missing regular Balancio file: %s\n' "$source/$name" >&2
+          exit 1
+        fi
+      done
+
+      ${lib.getExe pkgs.rsync} --recursive --times --checksum --delete-excluded \
+        ${lib.escapeShellArgs (map (name: "--include=/${name}") balancioFiles)} --exclude='*' \
+        -- "$source/" "$STATE_DIRECTORY/"
+      ${lib.getExe config.services.tailscale.package} serve --yes --bg --https=443 --set-path=/ "$STATE_DIRECTORY"
+    '';
+  };
+
+  systemd.paths.balancio-serve = lib.mkIf isDesktop {
+    description = "Watch Balancio files for changes";
+    wantedBy = [ "multi-user.target" ];
+    pathConfig.PathChanged = map (name: "${balancioDirectory}/${name}") balancioFiles;
   };
 
   systemd.services.greetd.serviceConfig = {

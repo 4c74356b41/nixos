@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   programs = {
     foot = {
@@ -35,6 +40,10 @@
     };
     vscode = {
       enable = true;
+      package = pkgs.vscode.overrideAttrs (old: {
+        # The bundled Copilot runtime loads OpenSSL dynamically for TLS.
+        appendRunpaths = (old.appendRunpaths or [ ]) ++ [ (lib.makeLibraryPath [ pkgs.openssl ]) ];
+      });
       profiles.default = {
         keybindings = [
           {

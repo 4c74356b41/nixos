@@ -40,5 +40,6 @@
     };
     cpu.amd.updateMicrocode = true;
     enableRedistributableFirmware = true;
+    ledger.enable = true;
   };
 }
