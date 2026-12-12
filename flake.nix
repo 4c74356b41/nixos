@@ -22,6 +22,11 @@
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Apple Silicon (mac host). Not following our nixpkgs on purpose: Aurora's
+    # binary cache only covers its own pinned nixpkgs, otherwise the kernel
+    # and Mesa build locally.
+    aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
   };
 
   outputs =
@@ -33,6 +38,7 @@
       nix-flatpak,
       antigravity-nix,
       nix-openclaw,
+      aurora,
       ...
     }:
     {
@@ -80,6 +86,51 @@
                 openclawGroqPlugin = nix-openclaw.packages.x86_64-linux.openclaw-runtime-plugin-groq;
               };
               home-manager.users.sway = import ./home.nix;
+            }
+          ];
+        };
+
+        # Apple Silicon MacBook running Aurora NixOS (installed with the Aurora
+        # installer, "minimal" profile). Uses Aurora's pinned nixpkgs.
+        mac = aurora.inputs.nixpkgs.lib.nixosSystem {
+          system = "aarch64-linux";
+          specialArgs = { inherit helium-flake; };
+          modules = [
+            aurora.inputs.apple-silicon.nixosModules.default
+            aurora.nixosModules.default
+            aurora.nixosModules.image
+            aurora.nixosModules.installed
+            {
+              nixpkgs.overlays = [
+                aurora.inputs.apple-silicon.overlays.default
+                aurora.overlays.default
+                # azure-cli depends on python fabric, which is marked broken in
+                # Aurora's pinned nixpkgs; take it from our nixpkgs instead.
+                (_: _: { inherit (nixpkgs.legacyPackages.aarch64-linux) azure-cli; })
+              ];
+            }
+            ./mac/machine.nix
+            ./mac/owner.nix
+            ./configuration.nix
+            nix-flatpak.nixosModules.nix-flatpak
+            home-manager.nixosModules.home-manager
+            {
+              networking.hostName = "mac";
+              aurora.update.flake = "/home/sway/personal/nixos#mac";
+              # Speakers unused: no speaker protection daemon or boot-time
+              # speaker calibration. The kernel keeps the amps at its safe
+              # floor (quiet, not fully silent); headphones/Bluetooth unaffected.
+              aurora.speakerguardd.v2.enable = nixpkgs.lib.mkForce false;
+              aurora.speakerguardd.upgrade.enable = nixpkgs.lib.mkForce false;
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.users.sway = import ./home.nix;
+              home-manager.extraSpecialArgs = {
+                isLaptop = true;
+                inherit antigravity-nix;
+                openclawPackage = null;
+                openclawGroqPlugin = null;
+              };
             }
           ];
         };

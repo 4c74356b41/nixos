@@ -316,7 +316,10 @@ in
         # fluxcd
         # istioctl
 
-        azure-cli
+        # withImmutableConfig = false: the default (true) strips pip from the
+        # Python env and makes ~/.azure read-only, so `az extension add` fails.
+        (azure-cli.override { withImmutableConfig = false; })
+        kubelogin
         databricks-cli
         terraform
         tflint
@@ -345,7 +348,6 @@ in
       ++ lib.optional (openclawPackage != null) openclaw
       ++ (lib.optional isLaptop pkgs.brightnessctl)
       ++ (lib.optionals (!isLaptop) [
-        pkgs.android-studio
         pkgs.android-tools
         pkgs.jdk17
       ]);

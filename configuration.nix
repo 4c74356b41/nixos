@@ -7,6 +7,7 @@
 }:
 let
   isDesktop = config.networking.hostName == "desktop";
+  isMac = config.networking.hostName == "mac";
   balancioDirectory = "${config.users.users.sway.home}/personal/balancio";
   balancioFiles = [
     "index.html"
@@ -24,7 +25,8 @@ in
   ];
 
   time.timeZone = "Asia/Dubai";
-  boot = {
+  # The mac host boots through Aurora's GRUB and cannot write EFI variables.
+  boot = lib.mkIf (!isMac) {
     loader.systemd-boot.enable = true;
     loader.efi.canTouchEfiVariables = true;
   };
@@ -102,7 +104,6 @@ in
         ];
         "ExtensionInstallForcelist" = [
           "oboonakemofpalcgghocfoadofidjkkk" # keepassxc
-          "hipncndjamdcmphkgngojegjblibadbe" # freeplanetvpn
           "ponfpcnoihfmfllpaingbgckeeldkhle" # enhancer for youtube
           "dbepggeogbaibhgnhhndojpepiihcmeb" # vimium
           "fcoeoabgfenejglbffodgkkbkcdhcgfn" # claude

@@ -41,6 +41,13 @@
     ];
   };
 
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 32 * 1024; # MiB
+    }
+  ];
+
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
   hardware = {

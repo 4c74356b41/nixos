@@ -90,19 +90,24 @@ in
 
       bars = [ ];
 
-      startup = map (cmd: { command = cmd; }) [
-        "foot"
-        "foot"
-        "code"
-        "flatpak run org.telegram.desktop"
-        "flatpak run com.rtosta.zapzap"
-        "keepassxc"
-        "flatpak run org.mozilla.thunderbird_esr"
-        "ksnip"
-        "exec flatpak run --socket=wayland --socket=pulseaudio com.microsoft.Edge --ozone-platform-hint=wayland --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
-        "helium"
-        "copyq --start-server"
-      ];
+      startup = map (cmd: { command = cmd; }) (
+        [
+          "foot"
+          "foot"
+          "code"
+          "flatpak run org.telegram.desktop"
+          "flatpak run com.rtosta.zapzap"
+          "keepassxc"
+          "flatpak run org.mozilla.thunderbird_esr"
+          "ksnip"
+        ]
+        # Edge has no ARM64 Linux build (mac host).
+        ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 "exec flatpak run --socket=wayland --socket=pulseaudio com.microsoft.Edge --ozone-platform-hint=wayland --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
+        ++ [
+          "helium"
+          "copyq --start-server"
+        ]
+      );
 
       input = {
         "type:keyboard" = {

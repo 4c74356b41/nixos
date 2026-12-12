@@ -172,6 +172,9 @@
       mainBar = {
         layer = "top";
         position = "top";
+        # One monitor only: the built-in screen on laptops, the code/browser
+        # monitor (workspaces 7-12, see home/sway.nix) on the desktop.
+        output = if isLaptop then "eDP-1" else "HDMI-A-1";
         height = 30;
 
         modules-center = [
