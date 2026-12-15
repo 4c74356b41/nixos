@@ -1,9 +1,10 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     home-manager = {
-      url = "github:nix-community/home-manager/bf9ce9fec78f95f374e8dd3b503863a3ec128ebe";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -12,7 +13,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nix-openclaw.url = "github:openclaw/nix-openclaw/e168a3af779276b2484b9bea74e6acc276ca7f43";
+    nix-openclaw = {
+      url = "github:openclaw/nix-openclaw/e168a3af779276b2484b9bea74e6acc276ca7f43";
+    };
 
     nix-flatpak = {
       url = "github:gmodena/nix-flatpak/440818969ac2cbd77bfe025e884d0aa528991374";
@@ -20,7 +23,7 @@
 
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
     # Apple Silicon (mac host). Not following our nixpkgs on purpose: Aurora's
@@ -33,6 +36,7 @@
     {
       self,
       nixpkgs,
+      nixpkgs-unstable,
       home-manager,
       helium-flake,
       nix-flatpak,
@@ -41,6 +45,14 @@
       aurora,
       ...
     }:
+    let
+      mkUnstable =
+        system:
+        import nixpkgs-unstable {
+          inherit system;
+          config.allowUnfree = true;
+        };
+    in
     {
       nixosConfigurations = {
         laptop = nixpkgs.lib.nixosSystem {
@@ -59,6 +71,7 @@
               home-manager.extraSpecialArgs = {
                 isLaptop = true;
                 inherit antigravity-nix;
+                pkgsUnstable = mkUnstable "x86_64-linux";
                 openclawPackage = null;
                 openclawGroqPlugin = null;
               };
@@ -82,6 +95,7 @@
               home-manager.extraSpecialArgs = {
                 isLaptop = false;
                 inherit antigravity-nix;
+                pkgsUnstable = mkUnstable "x86_64-linux";
                 openclawPackage = nix-openclaw.packages.x86_64-linux.openclaw;
                 openclawGroqPlugin = nix-openclaw.packages.x86_64-linux.openclaw-runtime-plugin-groq;
               };
@@ -128,6 +142,7 @@
               home-manager.extraSpecialArgs = {
                 isLaptop = true;
                 inherit antigravity-nix;
+                pkgsUnstable = mkUnstable "aarch64-linux";
                 openclawPackage = null;
                 openclawGroqPlugin = null;
               };

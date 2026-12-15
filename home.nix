@@ -2,11 +2,11 @@
   config,
   lib,
   pkgs,
+  pkgsUnstable,
   isLaptop,
   antigravity-nix,
   openclawPackage,
   openclawGroqPlugin,
-  # nixpkgs-unstable,
   ...
 }:
 let
@@ -14,11 +14,11 @@ let
   openclaw = pkgs.writeShellScriptBin "openclaw" ''
     export OPENCLAW_NIX_MODE="''${OPENCLAW_NIX_MODE:-0}"
     # The Claude ACP adapter bundles a generic-linux `claude` binary that NixOS can't run.
-    export CLAUDE_CODE_EXECUTABLE="${lib.getExe pkgs.claude-code}"
+    export CLAUDE_CODE_EXECUTABLE="${lib.getExe pkgsUnstable.claude-code}"
     export PATH="${
       lib.makeBinPath [
-        pkgs.codex
-        pkgs.claude-code
+        pkgsUnstable.codex
+        pkgsUnstable.claude-code
       ]
     }''${PATH:+:$PATH}"
     exec ${lib.getExe' openclawPackage "openclaw"} "$@"
@@ -329,11 +329,11 @@ in
         yq
 
         antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
-        yt-dlp
+        pkgsUnstable.yt-dlp
 
-        claude-code
-        codex
-        rtk
+        pkgsUnstable.claude-code
+        pkgsUnstable.codex
+        pkgsUnstable.rtk
 
         # notes
         obsidian
