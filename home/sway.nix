@@ -15,9 +15,97 @@ let
   mkWorkspaceOutputs = outputs: lib.flatten (lib.mapAttrsToList mkWorkspaceOutputList outputs);
 in
 {
-  programs.swaylock = {
+  programs.hyprlock = {
     enable = true;
-    package = pkgs.swaylock-effects;
+    settings = {
+      general = {
+        hide_cursor = true;
+        ignore_empty_input = true;
+      };
+
+      auth = {
+        pam = {
+          enabled = true;
+          module = "hyprlock";
+        };
+        fingerprint = {
+          enabled = isMac;
+          ready_message = "Touch ID ready";
+          present_message = "Scanning...";
+          retry_delay = 250;
+        };
+      };
+
+      background = [
+        {
+          monitor = "";
+          color = "rgb(163, 163, 163)";
+        }
+      ];
+
+      input-field = [
+        {
+          monitor = "";
+          size = "260, 50";
+          outline_thickness = 3;
+          dots_size = 0.25;
+          dots_spacing = 0.2;
+          dots_center = true;
+          outer_color = "rgb(0, 0, 255)";
+          inner_color = "rgb(0, 0, 0)";
+          font_color = "rgb(255, 255, 255)";
+          fade_on_empty = false;
+          placeholder_text = if isMac then "Password or Touch ID" else "Password";
+          fail_text = "$FAIL ($ATTEMPTS)";
+          position = "0, -60";
+          halign = "center";
+          valign = "center";
+        }
+      ];
+
+      label = [
+        {
+          monitor = "";
+          text = "$TIME";
+          color = "rgb(0, 0, 0)";
+          font_size = 64;
+          font_family = "JetBrainsMono Nerd Font";
+          position = "0, 120";
+          halign = "center";
+          valign = "center";
+        }
+        {
+          monitor = "";
+          text = ''cmd[update:60000] date +"%Y-%m-%d"'';
+          color = "rgb(0, 0, 0)";
+          font_size = 20;
+          font_family = "JetBrainsMono Nerd Font";
+          position = "0, 55";
+          halign = "center";
+          valign = "center";
+        }
+        {
+          monitor = "";
+          text = "$LAYOUT";
+          color = "rgb(0, 0, 0)";
+          font_size = 16;
+          font_family = "JetBrainsMono Nerd Font";
+          position = "0, -125";
+          halign = "center";
+          valign = "center";
+        }
+      ]
+      ++ lib.optional isMac {
+        monitor = "";
+        text = "$FPRINTPROMPT";
+        color = "rgb(0, 0, 0)";
+        font_size = 14;
+        font_family = "JetBrainsMono Nerd Font";
+        position = "0, -155";
+        halign = "center";
+        valign = "center";
+      };
+    };
   };
 
   wayland.windowManager.sway = {
@@ -102,17 +190,21 @@ in
           "foot"
           "foot"
           "code"
+        ]
+        ++ lib.optionals isMac [
+          "Telegram"
+          "zapzap"
+          "chromium"
+        ]
+        ++ lib.optionals (!isMac) [
           "flatpak run org.telegram.desktop"
           "flatpak run com.rtosta.zapzap"
-          "keepassxc"
-          "ksnip"
-        ]
-        # Edge and Thunderbird Flatpaks have no ARM64 Linux builds (mac host).
-        ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
           "flatpak run org.mozilla.thunderbird_esr"
           "exec flatpak run --socket=wayland --socket=pulseaudio com.microsoft.Edge --ozone-platform-hint=wayland --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
         ]
         ++ [
+          "keepassxc"
+          "ksnip"
           "helium"
           "copyq --start-server"
         ]
@@ -174,6 +266,7 @@ in
         "2" = [
           { app_id = "org.telegram.desktop"; }
           { app_id = "com.rtosta.zapzap"; }
+          { app_id = "zapzap"; }
         ];
         "3" = [
           { app_id = "org.keepassxc.KeePassXC"; }
@@ -185,7 +278,11 @@ in
         # Second monitor (Caps + nav, workspaces 7-12):
         "7" = [ { app_id = "code"; } ];
         "8" = [ { app_id = "helium"; } ];
-        "9" = [ { app_id = "microsoft-edge"; } ];
+        "9" = [
+          { app_id = "microsoft-edge"; }
+          { app_id = "chromium-browser"; }
+          { app_id = "chromium"; }
+        ];
         "10" = [ { app_id = "org.gnome.Boxes"; } ];
       };
 
@@ -214,7 +311,7 @@ in
           "${mod}+Tab" = "workspace next";
           "${mod}+v" = "exec copyq show";
           "${mod}+d" = "exec ${menuCommand}";
-          "${mod}+l" = "exec swaylock -C ~/.config/lock/config";
+          "${mod}+l" = "exec hyprlock";
           "${mod}+Shift+s" = "exec grim -g \"$(slurp)\" - | wl-copy";
           "${caps}+Shift+s" = "exec grim -g \"$(slurp)\" ~/downloads/ss-$(date +%s).png";
           "${mod}+p" = "exec curl -s ipinfo.io/ip | wl-copy";
@@ -331,6 +428,8 @@ in
           "XF86KbdBrightnessDown" = "exec brightnessctl -d kbd_backlight s 10%-";
           "Shift+XF86MonBrightnessUp" = "exec brightnessctl -d kbd_backlight s +10%";
           "Shift+XF86MonBrightnessDown" = "exec brightnessctl -d kbd_backlight s 10%-";
+          # Power button is remapped to KEY_DELETE in mac/owner.nix; ignore raw XF86PowerOff in live sessions.
+          "XF86PowerOff" = "nop";
         })
         // (lib.optionalAttrs isLaptop {
           "XF86MonBrightnessUp" = "exec brightnessctl -c backlight s +10%";

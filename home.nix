@@ -263,6 +263,7 @@ in
     ./home/programs.nix
     ./home/sway.nix
     ./home/aerc.nix
+    ./home/sandbox.nix
   ];
 
   home = {
@@ -281,7 +282,6 @@ in
         copyq
 
         # nixos
-        fastfetch
         btop
         podman-compose
 
@@ -303,9 +303,6 @@ in
         playerctl
 
         # tools
-        nixd
-        nixfmt
-
         python312
         powershell
         git
@@ -320,8 +317,6 @@ in
         # withImmutableConfig = false: the default (true) strips pip from the
         # Python env and makes ~/.azure read-only, so `az extension add` fails.
         (azure-cli.override { withImmutableConfig = false; })
-        kubelogin
-        databricks-cli
         terraform
         tflint
 

@@ -58,6 +58,7 @@ in
     sway = {
       enable = true;
       wrapperFeatures.gtk = true;
+      extraPackages = [ ]; # drop default swaylock/swayidle/wmenu; locker is hyprlock
     };
     waybar.enable = false; # managed by home-manager. until toggling this off I had 2 waybars :)
     helium = {
@@ -125,6 +126,9 @@ in
   };
 
   security.rtkit.enable = true;
+  # PAM service for hyprlock; keep fprintAuth off because hyprlock talks to
+  # fprintd natively in parallel with PAM password verification.
+  security.pam.services.hyprlock.fprintAuth = false;
 
   services = {
     speechd = {

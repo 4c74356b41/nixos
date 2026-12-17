@@ -9,7 +9,7 @@ let
 in
 {
   services.flatpak = {
-    enable = true;
+    enable = !isMac;
 
     packages = [
       "org.telegram.desktop"
@@ -42,7 +42,7 @@ in
   # Wait for Wi-Fi/network before running boot-time Flatpak sync so it doesn't
   # fail once on DNS resolution and wait 60s to retry (unit is on default.target,
   # so it does not delay login/greetd).
-  systemd.services.flatpak-managed-install = {
+  systemd.services.flatpak-managed-install = lib.mkIf (!isMac) {
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
   };

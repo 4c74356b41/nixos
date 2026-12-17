@@ -43,20 +43,6 @@
       skip_dir = "ArrowBackup"
     '';
 
-    ".config/lock/config".text = ''
-      show-keyboard-layout
-      ignore-empty-password
-      indicator-idle-visible
-
-      clock
-      timestr=%H:%M
-      datestr=%Y-%m-%d
-
-      color=A3A3A3
-      inside-color=000000
-      ring-color=0000ff
-    '';
-
     ".config/git/config".text = ''
       [user]
           email = core@4c74356b41.com
@@ -596,7 +582,6 @@
     "d %h/dl 0755 - - -"
     "d %h/.config/git 0755 - - -"
     "d %h/.config/powershell 0755 - - -"
-    "d %h/.config/lock 0755 - - -"
     "d %h/.config/onedrive 0755 - - -"
   ];
 }

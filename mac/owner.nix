@@ -7,6 +7,9 @@
   # Aurora disables sshd at boot unless explicitly opted in.
   aurora.openssh.startAtBoot = true;
 
+  # Flatpak is disabled on mac in favor of bwrap-sandboxed native apps.
+  aurora.flatpak.enable = false;
+
   # Suppress kernel errors/warnings from bleeding onto the tuigreet TTY console
   # (still logged normally in dmesg/journalctl).
   boot.consoleLogLevel = 2;
@@ -17,7 +20,9 @@
   boot.blacklistedKernelModules = [ "apple_soc_edac" ];
 
   # Never suspend/sleep: closing the lid (on battery, AC, or docked) or
-  # pressing power/sleep keys performs a graceful system shutdown.
+  # pressing sleep/hibernate keys performs a graceful system shutdown.
+  # The power/Touch ID button is rebound to Delete below (holding it ~10s still
+  # triggers SMC hardware poweroff in an emergency).
   systemd.services.aurora-m5-sleep-policy.enable = false;
   systemd.targets = {
     sleep.enable = false;
@@ -30,7 +35,8 @@
     HandleLidSwitch = "poweroff";
     HandleLidSwitchExternalPower = "poweroff";
     HandleLidSwitchDocked = "poweroff";
-    HandlePowerKey = "poweroff";
+    HandlePowerKey = "ignore";
+    HandlePowerKeyLongPress = "ignore";
     HandleSuspendKey = "poweroff";
     HandleHibernateKey = "poweroff";
     LidSwitchIgnoreInhibited = "yes";
@@ -168,5 +174,147 @@
         done
       fi
     '';
+  };
+
+  # Rebind the Touch ID / power button click (KEY_POWER on macsmc-input) to
+  # KEY_DELETE without grabbing the device so logind (HandleLidSwitch) and
+  # fprintd keep direct access to SW_LID, and light capacitive touches still go
+  # straight to Touch ID. Tell libinput to ignore raw macsmc-input events so
+  # Sway only sees the translated KEY_DELETE from the virtual keyboard.
+  boot.kernelModules = [ "uinput" ];
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Apple SMC power/lid events", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+  '';
+  systemd.services.power-button-delete = {
+    description = "Map Apple SMC power button presses to KEY_DELETE";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "greetd.service" ];
+    serviceConfig = {
+      ExecStart = pkgs.writeScript "power-button-delete" ''
+        #!${pkgs.python3}/bin/python3
+        import fcntl
+        import glob
+        import os
+        import select
+        import signal
+        import struct
+        import time
+
+        DEVICE_NAME = "Apple SMC power/lid events"
+
+        EV_SYN = 0x00
+        EV_KEY = 0x01
+        SYN_REPORT = 0
+        KEY_DELETE = 111
+        KEY_POWER = 116
+        BUS_VIRTUAL = 0x06
+
+        UI_DEV_CREATE = 0x5501
+        UI_DEV_DESTROY = 0x5502
+        UI_DEV_SETUP = 0x405C5503
+        UI_SET_EVBIT = 0x40045564
+        UI_SET_KEYBIT = 0x40045565
+
+        INPUT_EVENT = struct.Struct("=qqHHi")
+        UINPUT_SETUP = struct.Struct("=HHHH80sI")
+
+
+        def handle_signal(_signum, _frame):
+            raise SystemExit(0)
+
+
+        signal.signal(signal.SIGTERM, handle_signal)
+        signal.signal(signal.SIGINT, handle_signal)
+
+
+        def find_power_device():
+            for name_path in sorted(glob.glob("/sys/class/input/event*/device/name")):
+                try:
+                    with open(name_path, "r", encoding="utf-8", errors="ignore") as f:
+                        if f.read().strip() == DEVICE_NAME:
+                            event_name = os.path.basename(
+                                os.path.dirname(os.path.dirname(name_path))
+                            )
+                            return f"/dev/input/{event_name}"
+                except OSError:
+                    continue
+            return None
+
+
+        def create_virtual_keyboard():
+            ufd = os.open("/dev/uinput", os.O_WRONLY)
+            try:
+                fcntl.ioctl(ufd, UI_SET_EVBIT, EV_SYN)
+                fcntl.ioctl(ufd, UI_SET_EVBIT, EV_KEY)
+                # Expose keys 1..57 so udev input_id tags this device as
+                # ID_INPUT_KEYBOARD=1 (ensuring libinput/Sway attach it as a
+                # keyboard), plus KEY_DELETE.
+                for key in range(1, 58):
+                    fcntl.ioctl(ufd, UI_SET_KEYBIT, key)
+                fcntl.ioctl(ufd, UI_SET_KEYBIT, KEY_DELETE)
+                setup = UINPUT_SETUP.pack(
+                    BUS_VIRTUAL, 0, 0, 1, b"Apple SMC power-as-delete", 0
+                )
+                fcntl.ioctl(ufd, UI_DEV_SETUP, setup)
+                fcntl.ioctl(ufd, UI_DEV_CREATE)
+                return ufd
+            except Exception:
+                os.close(ufd)
+                raise
+
+
+        def emit_key(ufd, code, value):
+            os.write(ufd, INPUT_EVENT.pack(0, 0, EV_KEY, code, value))
+            os.write(ufd, INPUT_EVENT.pack(0, 0, EV_SYN, SYN_REPORT, 0))
+
+
+        def main():
+            dev_path = None
+            while dev_path is None:
+                dev_path = find_power_device()
+                if dev_path is None:
+                    time.sleep(0.5)
+
+            while not os.path.exists("/dev/uinput"):
+                time.sleep(0.2)
+
+            src_fd = os.open(dev_path, os.O_RDONLY)
+            ufd = create_virtual_keyboard()
+            pressed = False
+            try:
+                while True:
+                    readable, _, _ = select.select([src_fd], [], [], 1.0)
+                    if not readable:
+                        continue
+                    data = os.read(src_fd, INPUT_EVENT.size * 16)
+                    if not data:
+                        break
+                    usable = len(data) - (len(data) % INPUT_EVENT.size)
+                    for _sec, _usec, ev_type, code, value in INPUT_EVENT.iter_unpack(
+                        data[:usable]
+                    ):
+                        if ev_type == EV_KEY and code == KEY_POWER and value in (0, 1):
+                            emit_key(ufd, KEY_DELETE, value)
+                            pressed = bool(value)
+            finally:
+                if pressed:
+                    try:
+                        emit_key(ufd, KEY_DELETE, 0)
+                    except OSError:
+                        pass
+                try:
+                    fcntl.ioctl(ufd, UI_DEV_DESTROY)
+                except OSError:
+                    pass
+                os.close(ufd)
+                os.close(src_fd)
+
+
+        if __name__ == "__main__":
+            main()
+      '';
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
   };
 }
