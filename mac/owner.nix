@@ -7,9 +7,14 @@
   # Aurora disables sshd at boot unless explicitly opted in.
   aurora.openssh.startAtBoot = true;
 
-  # Suppress KERN_CRIT (level 2) apple_soc_edac warnings from bleeding onto the
-  # tuigreet TTY console (still logged normally in dmesg/journalctl).
+  # Suppress kernel errors/warnings from bleeding onto the tuigreet TTY console
+  # (still logged normally in dmesg/journalctl).
   boot.consoleLogLevel = 2;
+
+  # apple_soc_edac reports '308200000.event-log source 3' via edac_device_handle_ue()
+  # at KERN_EMERG (priority 0), which bypasses consoleLogLevel and keeps printing
+  # over tuigreet on boot (1s, 2s, 4s, ...). Nothing depends on this telemetry module.
+  boot.blacklistedKernelModules = [ "apple_soc_edac" ];
 
   # Never suspend/sleep: closing the lid (on battery, AC, or docked) or
   # pressing power/sleep keys performs a graceful system shutdown.
@@ -74,6 +79,12 @@
   boot.extraModprobeConfig = ''
     options hid_apple fnmode=2 swap_fn_leftctrl=1 swap_opt_cmd=1
   '';
+
+  # Load apple-admac in initrd so 32a140000/502140000.dma-controller bind and
+  # autosuspend (100ms), allowing their DART IOMMUs (32a1c0000/5021c0000.iommu)
+  # to reach RPM_SUSPENDED before appledrm's dcp_iboot_wait_audio_dma_idle()
+  # checks them during initrd; otherwise both external displays fail -EBUSY.
+  boot.initrd.kernelModules = [ "apple-admac" ];
 
   # Workaround for aurora-silicon/linux#4616 until PR #4624 lands:
   # trigger N1 (apple_centauri) firmware boot via debugfs (1 -> 2 -> 3)

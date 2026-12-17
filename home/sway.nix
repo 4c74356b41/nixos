@@ -6,17 +6,13 @@
   ...
 }:
 let
-  mkWorkspaceOutputs =
-    outputs:
-    lib.flatten (
-      lib.mapAttrsToList (
-        output: workspaces:
-        map (ws: {
-          workspace = toString ws;
-          inherit output;
-        }) workspaces
-      ) outputs
-    );
+  mkWorkspaceOutputList =
+    output: workspaces:
+    map (ws: {
+      workspace = toString ws;
+      inherit output;
+    }) workspaces;
+  mkWorkspaceOutputs = outputs: lib.flatten (lib.mapAttrsToList mkWorkspaceOutputList outputs);
 in
 {
   programs.swaylock = {
@@ -59,6 +55,7 @@ in
               };
               "eDP-1" = {
                 scale = "2";
+                adaptive_sync = "on";
               };
             }
           else if isLaptop then
@@ -148,7 +145,18 @@ in
 
       workspaceOutputAssign =
         if isMac then
-          [ ]
+          (mkWorkspaceOutputList [
+            "eDP-1"
+            "DP-1"
+            "DP-2"
+            "HDMI-A-1"
+          ] (lib.range 1 6))
+          ++ (mkWorkspaceOutputList [
+            "DP-1"
+            "DP-2"
+            "HDMI-A-1"
+            "eDP-1"
+          ] (lib.range 7 12))
         else if isLaptop then
           mkWorkspaceOutputs {
             "eDP-1" = lib.range 1 6; # Win + Home/PgUp/End/PgDn/Ins/Del
@@ -170,6 +178,7 @@ in
         "3" = [
           { app_id = "org.keepassxc.KeePassXC"; }
           { app_id = "org.mozilla.thunderbird_esr"; }
+          { app_id = "aerc"; }
         ];
         "4" = [ { app_id = "org.ksnip.ksnip"; } ];
 
@@ -284,7 +293,7 @@ in
           # Keep Mod4+Space free for XKB US/RU layout toggle (grp:win_space_toggle).
           "${mod}+m" = "focus mode_toggle";
           # MacBook keyboard has no dedicated Home/End/PgUp/PgDn/Ins/Del cluster:
-          # Mod4+1..9,0 for workspaces 1-10, Caps(Hyper)+1..6 for workspaces 7-12.
+          # Mod4+1..9,0 for workspaces 1-10, Caps(Hyper)+q/w/e/r/t/y for workspaces 7-12.
           "${mod}+1" = "workspace number 1";
           "${mod}+2" = "workspace number 2";
           "${mod}+3" = "workspace number 3";
@@ -305,18 +314,18 @@ in
           "${mod}+Shift+8" = "move container to workspace number 8";
           "${mod}+Shift+9" = "move container to workspace number 9";
           "${mod}+Shift+0" = "move container to workspace number 10";
-          "${caps}+1" = "workspace number 7";
-          "${caps}+2" = "workspace number 8";
-          "${caps}+3" = "workspace number 9";
-          "${caps}+4" = "workspace number 10";
-          "${caps}+5" = "workspace number 11";
-          "${caps}+6" = "workspace number 12";
-          "${caps}+Shift+1" = "move container to workspace number 7";
-          "${caps}+Shift+2" = "move container to workspace number 8";
-          "${caps}+Shift+3" = "move container to workspace number 9";
-          "${caps}+Shift+4" = "move container to workspace number 10";
-          "${caps}+Shift+5" = "move container to workspace number 11";
-          "${caps}+Shift+6" = "move container to workspace number 12";
+          "${caps}+q" = "workspace number 7";
+          "${caps}+w" = "workspace number 8";
+          "${caps}+e" = "workspace number 9";
+          "${caps}+r" = "workspace number 10";
+          "${caps}+t" = "workspace number 11";
+          "${caps}+y" = "workspace number 12";
+          "${caps}+Shift+q" = "move container to workspace number 7";
+          "${caps}+Shift+w" = "move container to workspace number 8";
+          "${caps}+Shift+e" = "move container to workspace number 9";
+          "${caps}+Shift+r" = "move container to workspace number 10";
+          "${caps}+Shift+t" = "move container to workspace number 11";
+          "${caps}+Shift+y" = "move container to workspace number 12";
           # Keyboard backlight (Fn+Shift+F1/F2 or dedicated kbd brightness keys)
           "XF86KbdBrightnessUp" = "exec brightnessctl -d kbd_backlight s +10%";
           "XF86KbdBrightnessDown" = "exec brightnessctl -d kbd_backlight s 10%-";
@@ -343,12 +352,8 @@ in
       bindgesture {
         swipe:4:left exec grim -g "$(slurp)" - | wl-copy
         swipe:4:right exec grim -g "$(slurp)" ~/downloads/ss-$(date +%s).png
-    ''
-    + lib.optionalString (!isMac) ''
         swipe:4:up exec sh -c 'swaymsg "[app_id=.*] kill; [class=.*] kill"; sleep 1.5; systemctl reboot'
         swipe:4:down exec sh -c 'swaymsg "[app_id=.*] kill; [class=.*] kill"; sleep 1.5; systemctl poweroff'
-    ''
-    + ''
       }
       # Catch Edge's empty tooltip windows: float them, remove borders, snap to mouse, and prevent focus
       for_window [app_id="^$" title="^$"] floating enable, border none

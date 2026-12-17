@@ -262,6 +262,7 @@ in
     ./home/dotfiles.nix
     ./home/programs.nix
     ./home/sway.nix
+    ./home/aerc.nix
   ];
 
   home = {
