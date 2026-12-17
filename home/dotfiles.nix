@@ -314,8 +314,14 @@
       od/
     '';
 
+    ".config/powershell/powershell.config.json".text = ''
+      {
+        "LogLevel": "error"
+      }
+    '';
+
     ".config/powershell/Microsoft.PowerShell_profile.ps1".text = ''
-      if ( -not (Get-Module -ListAvailable -Name "posh-git", "az", "microsoft.graph" -ErrorAction SilentlyContinue | Measure-Object).Count -eq 3 ) {
+      if ( (Get-Module -ListAvailable -Name "posh-git", "az", "microsoft.graph" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name -Unique | Measure-Object).Count -lt 3 ) {
         Register-PSRepository -Default -ErrorAction SilentlyContinue
         Set-PSRepository -Name "PSGallery" -InstallationPolicy Trusted -ErrorAction SilentlyContinue
         "posh-git","az","microsoft.graph" | ForEach-Object { Install-Module $_ -Force }
@@ -353,16 +359,21 @@
         if (-not $line) { throw 'No GitHub token from git credential helper (is KeePassXC unlocked?)' }
         $line -replace '^password=', '''
       }
+      function Get-NixosRepoPath {
+        if (Test-Path "$HOME/personal/nixos/flake.nix") { "$HOME/personal/nixos" }
+        elseif (Test-Path "$HOME/nixos/flake.nix") { "$HOME/nixos" }
+        else { throw "NixOS flake repo not found in $HOME/personal/nixos or $HOME/nixos" }
+      }
       # runs as user: only writes flake.lock in the repo, so no root needed
       function nxsflake {
         $env:NIX_CONFIG = "access-tokens = github.com=$(Get-NixGitHubToken)"
-        Push-Location "$HOME/personal/nixos"
+        Push-Location (Get-NixosRepoPath)
         try { nix flake update @args }
         finally { Pop-Location; Remove-Item Env:NIX_CONFIG -ErrorAction SilentlyContinue }
       }
       # evaluates/builds as user, --sudo elevates only for activation
       function nxsswitch {
-        Push-Location "$HOME/personal/nixos"
+        Push-Location (Get-NixosRepoPath)
         try { nixos-rebuild switch --sudo --flake . @args }
         finally { Pop-Location }
       }

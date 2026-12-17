@@ -2,6 +2,7 @@
   lib,
   pkgs,
   isLaptop,
+  isMac ? false,
   ...
 }:
 
@@ -152,6 +153,10 @@
         background-color: #6c7086;
       }
 
+      #network.linked {
+        background-color: #6c7086;
+      }
+
       #network.wifi {
         background-color: #94e2d5;
       }
@@ -174,10 +179,18 @@
         position = "top";
         # One monitor only: the built-in screen on laptops, the code/browser
         # monitor (workspaces 7-12, see home/sway.nix) on the desktop.
-        output = if isLaptop then "eDP-1" else "HDMI-A-1";
-        height = 30;
+        output =
+          if isMac then
+            [
+              "eDP-1"
+              "Unknown-1"
+            ]
+          else if isLaptop then
+            "eDP-1"
+          else
+            "HDMI-A-1";
 
-        modules-center = [
+        ${if isLaptop then "modules-left" else "modules-center"} = [
           "sway/language"
           "clock"
           "network"
@@ -208,6 +221,13 @@
 
           on-click = "${pkgs.networkmanager_dmenu}/bin/networkmanager_dmenu";
           on-click-right = "${pkgs.networkmanagerapplet}/bin/nm-connection-editor";
+        }
+        // lib.optionalAttrs isMac {
+          # apple_centauri's nl80211 state causes Waybar to fall through from
+          # format-wifi to format-ethernet/format ({ifname} = wlp1s0f0).
+          format-ethernet = "wifi";
+          format-linked = "off";
+          format = "wifi";
         };
 
         bluetooth = {

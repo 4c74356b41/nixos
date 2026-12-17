@@ -2,6 +2,7 @@
   lib,
   pkgs,
   isLaptop,
+  isMac ? false,
   ...
 }:
 let
@@ -51,7 +52,16 @@ in
 
       output =
         (
-          if isLaptop then
+          if isMac then
+            {
+              "Unknown-1" = {
+                scale = "2";
+              };
+              "eDP-1" = {
+                scale = "2";
+              };
+            }
+          else if isLaptop then
             {
               "eDP-1" = {
                 mode = "1920x1080@60.056Hz";
@@ -98,11 +108,13 @@ in
           "flatpak run org.telegram.desktop"
           "flatpak run com.rtosta.zapzap"
           "keepassxc"
-          "flatpak run org.mozilla.thunderbird_esr"
           "ksnip"
         ]
-        # Edge has no ARM64 Linux build (mac host).
-        ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 "exec flatpak run --socket=wayland --socket=pulseaudio com.microsoft.Edge --ozone-platform-hint=wayland --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
+        # Edge and Thunderbird Flatpaks have no ARM64 Linux builds (mac host).
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
+          "flatpak run org.mozilla.thunderbird_esr"
+          "exec flatpak run --socket=wayland --socket=pulseaudio com.microsoft.Edge --ozone-platform-hint=wayland --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
+        ]
         ++ [
           "helium"
           "copyq --start-server"
@@ -112,7 +124,11 @@ in
       input = {
         "type:keyboard" = {
           xkb_layout = "us,ru";
-          xkb_options = "grp:win_space_toggle,caps:hyper,lv3:menu_switch";
+          xkb_options =
+            if isMac then
+              "grp:win_space_toggle,caps:hyper"
+            else
+              "grp:win_space_toggle,caps:hyper,lv3:menu_switch";
         };
         "type:pointer" = {
           left_handed = "enabled";
@@ -131,7 +147,9 @@ in
       };
 
       workspaceOutputAssign =
-        if isLaptop then
+        if isMac then
+          [ ]
+        else if isLaptop then
           mkWorkspaceOutputs {
             "eDP-1" = lib.range 1 6; # Win + Home/PgUp/End/PgDn/Ins/Del
             "DP-1" = lib.range 7 12; # Caps + Home/PgUp/End/PgDn/Ins/Del
@@ -245,7 +263,6 @@ in
           "${mod}+e" = "layout toggle split";
           "${mod}+f" = "fullscreen";
           "${mod}+Shift+space" = "floating toggle";
-          "${mod}+space" = "focus mode_toggle";
           "${mod}+a" = "focus parent";
           "${mod}+Shift+minus" = "move scratchpad";
           "${mod}+minus" = "scratchpad show";
@@ -254,10 +271,61 @@ in
           "XF86AudioLowerVolume" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-";
           "XF86AudioMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
           "XF86AudioPlay" = "exec playerctl play-pause";
+          "XF86AudioPrev" = "exec playerctl previous";
+          "XF86AudioNext" = "exec playerctl next";
         }
+        // (lib.optionalAttrs (!isMac) {
+          "${mod}+space" = "focus mode_toggle";
+        })
+        // (lib.optionalAttrs isMac {
+          # Replace suspend shortcut with graceful shutdown on Mac.
+          "${mod}+Shift+F10" =
+            "exec sh -c 'swaymsg \"[app_id=.*] kill; [class=.*] kill\"; sleep 1.5; systemctl poweroff'";
+          # Keep Mod4+Space free for XKB US/RU layout toggle (grp:win_space_toggle).
+          "${mod}+m" = "focus mode_toggle";
+          # MacBook keyboard has no dedicated Home/End/PgUp/PgDn/Ins/Del cluster:
+          # Mod4+1..9,0 for workspaces 1-10, Caps(Hyper)+1..6 for workspaces 7-12.
+          "${mod}+1" = "workspace number 1";
+          "${mod}+2" = "workspace number 2";
+          "${mod}+3" = "workspace number 3";
+          "${mod}+4" = "workspace number 4";
+          "${mod}+5" = "workspace number 5";
+          "${mod}+6" = "workspace number 6";
+          "${mod}+7" = "workspace number 7";
+          "${mod}+8" = "workspace number 8";
+          "${mod}+9" = "workspace number 9";
+          "${mod}+0" = "workspace number 10";
+          "${mod}+Shift+1" = "move container to workspace number 1";
+          "${mod}+Shift+2" = "move container to workspace number 2";
+          "${mod}+Shift+3" = "move container to workspace number 3";
+          "${mod}+Shift+4" = "move container to workspace number 4";
+          "${mod}+Shift+5" = "move container to workspace number 5";
+          "${mod}+Shift+6" = "move container to workspace number 6";
+          "${mod}+Shift+7" = "move container to workspace number 7";
+          "${mod}+Shift+8" = "move container to workspace number 8";
+          "${mod}+Shift+9" = "move container to workspace number 9";
+          "${mod}+Shift+0" = "move container to workspace number 10";
+          "${caps}+1" = "workspace number 7";
+          "${caps}+2" = "workspace number 8";
+          "${caps}+3" = "workspace number 9";
+          "${caps}+4" = "workspace number 10";
+          "${caps}+5" = "workspace number 11";
+          "${caps}+6" = "workspace number 12";
+          "${caps}+Shift+1" = "move container to workspace number 7";
+          "${caps}+Shift+2" = "move container to workspace number 8";
+          "${caps}+Shift+3" = "move container to workspace number 9";
+          "${caps}+Shift+4" = "move container to workspace number 10";
+          "${caps}+Shift+5" = "move container to workspace number 11";
+          "${caps}+Shift+6" = "move container to workspace number 12";
+          # Keyboard backlight (Fn+Shift+F1/F2 or dedicated kbd brightness keys)
+          "XF86KbdBrightnessUp" = "exec brightnessctl -d kbd_backlight s +10%";
+          "XF86KbdBrightnessDown" = "exec brightnessctl -d kbd_backlight s 10%-";
+          "Shift+XF86MonBrightnessUp" = "exec brightnessctl -d kbd_backlight s +10%";
+          "Shift+XF86MonBrightnessDown" = "exec brightnessctl -d kbd_backlight s 10%-";
+        })
         // (lib.optionalAttrs isLaptop {
-          "XF86MonBrightnessUp" = "exec brightnessctl s +10%";
-          "XF86MonBrightnessDown" = "exec brightnessctl s 10%-";
+          "XF86MonBrightnessUp" = "exec brightnessctl -c backlight s +10%";
+          "XF86MonBrightnessDown" = "exec brightnessctl -c backlight s 10%-";
         });
 
       modes = {
@@ -275,8 +343,12 @@ in
       bindgesture {
         swipe:4:left exec grim -g "$(slurp)" - | wl-copy
         swipe:4:right exec grim -g "$(slurp)" ~/downloads/ss-$(date +%s).png
+    ''
+    + lib.optionalString (!isMac) ''
         swipe:4:up exec sh -c 'swaymsg "[app_id=.*] kill; [class=.*] kill"; sleep 1.5; systemctl reboot'
         swipe:4:down exec sh -c 'swaymsg "[app_id=.*] kill; [class=.*] kill"; sleep 1.5; systemctl poweroff'
+    ''
+    + ''
       }
       # Catch Edge's empty tooltip windows: float them, remove borders, snap to mouse, and prevent focus
       for_window [app_id="^$" title="^$"] floating enable, border none

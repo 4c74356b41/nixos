@@ -29,7 +29,7 @@
     # Apple Silicon (mac host). Not following our nixpkgs on purpose: Aurora's
     # binary cache only covers its own pinned nixpkgs, otherwise the kernel
     # and Mesa build locally.
-    aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
+    aurora.url = "github:aurora-silicon/nixos-aurora/main";
   };
 
   outputs =
@@ -70,6 +70,7 @@
               home-manager.users.sway = import ./home.nix;
               home-manager.extraSpecialArgs = {
                 isLaptop = true;
+                isMac = false;
                 inherit antigravity-nix;
                 pkgsUnstable = mkUnstable "x86_64-linux";
                 openclawPackage = null;
@@ -94,6 +95,7 @@
               home-manager.useUserPackages = true;
               home-manager.extraSpecialArgs = {
                 isLaptop = false;
+                isMac = false;
                 inherit antigravity-nix;
                 pkgsUnstable = mkUnstable "x86_64-linux";
                 openclawPackage = nix-openclaw.packages.x86_64-linux.openclaw;
@@ -118,9 +120,17 @@
               nixpkgs.overlays = [
                 aurora.inputs.apple-silicon.overlays.default
                 aurora.overlays.default
-                # azure-cli depends on python fabric, which is marked broken in
-                # Aurora's pinned nixpkgs; take it from our nixpkgs instead.
-                (_: _: { inherit (nixpkgs.legacyPackages.aarch64-linux) azure-cli; })
+                (_: prev: {
+                  # azure-cli depends on python fabric, which is marked broken in
+                  # Aurora's pinned nixpkgs; take it from our nixpkgs instead.
+                  inherit (nixpkgs.legacyPackages.aarch64-linux) azure-cli;
+                  # Aurora's overlay bumps libinput to 1.32.0 (which added
+                  # LIBINPUT_CONFIG_SCROLL_CIRCULAR), tripping -Werror=switch in
+                  # sway-unwrapped 1.12's sway/ipc-json.c.
+                  sway-unwrapped = prev.sway-unwrapped.overrideAttrs (old: {
+                    mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwerror=false" ];
+                  });
+                })
               ];
             }
             ./mac/machine.nix
@@ -130,7 +140,7 @@
             home-manager.nixosModules.home-manager
             {
               networking.hostName = "mac";
-              aurora.update.flake = "/home/sway/personal/nixos#mac";
+              aurora.update.flake = "/home/sway/nixos#mac";
               # Speakers unused: no speaker protection daemon or boot-time
               # speaker calibration. The kernel keeps the amps at its safe
               # floor (quiet, not fully silent); headphones/Bluetooth unaffected.
@@ -141,6 +151,7 @@
               home-manager.users.sway = import ./home.nix;
               home-manager.extraSpecialArgs = {
                 isLaptop = true;
+                isMac = true;
                 inherit antigravity-nix;
                 pkgsUnstable = mkUnstable "aarch64-linux";
                 openclawPackage = null;

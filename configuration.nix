@@ -114,7 +114,12 @@ in
         "--new-window"
         "--start-maximized"
         "--ozone-platform=wayland"
-        "--enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations"
+        (
+          if isMac then
+            "--enable-features=WaylandWindowDecorations"
+          else
+            "--enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations"
+        )
       ];
     };
   };
@@ -159,7 +164,10 @@ in
       };
     };
     power-profiles-daemon = {
-      enable = config.networking.hostName == "laptop";
+      enable = config.networking.hostName == "laptop" || isMac;
+    };
+    upower = {
+      enable = config.networking.hostName == "laptop" || isMac;
     };
     resolved = {
       enable = true;
@@ -172,10 +180,26 @@ in
     };
   };
 
+  zramSwap.enable = lib.mkIf isMac true;
+
+  # Avoid crash-looping before interactive `onedrive` login creates refresh_token.
+  systemd.user.services."onedrive@".unitConfig.ConditionPathExists = "%h/.config/%i/refresh_token";
+
   xdg.portal = {
     enable = true;
     wlr.enable = true;
   };
+
+  services.openssh = {
+    enable = true;
+    openFirewall = false;
+  };
+
+  networking.firewall.extraCommands = ''
+    iptables -A nixos-fw -p tcp --dport 22 -s 192.168.0.0/16 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp --dport 22 -s 10.0.0.0/8 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp --dport 22 -s 172.16.0.0/12 -j nixos-fw-accept
+  '';
 
   systemd.services.balancio-serve = lib.mkIf isDesktop {
     description = "Publish Balancio files through Tailscale Serve";
