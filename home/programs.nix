@@ -45,6 +45,7 @@ in
           QuickUnlock = isMac;
         };
         FdoSecrets.enabled = true;
+        SSHAgent.Enabled = true;
       };
     };
     vscode = {
@@ -156,8 +157,8 @@ in
           "[json]" = jsonSettings;
           "[jsonc]" = jsonSettings;
           "[nix]" = {
-            "editor.defaultFormatter" = "jnoortheen.nix-ide";
-            "editor.formatOnType" = true;
+            "editor.formatOnSave" = false;
+            "editor.formatOnType" = false;
           };
           "[python]" = {
             "editor.formatOnType" = true;
@@ -171,7 +172,6 @@ in
 
           # --- Nix IDE System Paths ---
           "nix.enableLanguageServer" = true;
-          "nix.formatterPath" = "nix3-fmt";
           "nix.serverPath" = lib.getExe pkgs.nixd;
 
           # --- PowerShell ---

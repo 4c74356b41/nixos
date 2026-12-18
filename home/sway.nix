@@ -8,8 +8,6 @@ let
   caps = "Mod3";
   menuCommand = "rofi -show combi -combi-modes drun,run -modes combi";
 
-  gracefulPower =
-    action: "sh -c 'swaymsg \"[app_id=.*] kill; [class=.*] kill\"; sleep 1.5; systemctl ${action}'";
   screenshotClip = ''grim -g "$(slurp)" - | wl-copy'';
   screenshotSave = ''grim -g "$(slurp)" ~/downloads/ss-$(date +%s).png'';
 
@@ -139,7 +137,7 @@ in
 
       window.commands = [
         {
-          criteria.app_id = "^(code|helium|microsoft-edge)$";
+          criteria.app_id = "^(code|helium|microsoft-edge|chromium(-browser)?)$";
           command = "border normal 5";
         }
       ];
@@ -280,7 +278,6 @@ in
               "chromium-browser"
               "chromium"
             ];
-            "10" = [ "org.gnome.Boxes" ];
           };
 
       floating.criteria = [
@@ -290,9 +287,9 @@ in
 
       bindkeysToCode = true;
       keybindings = {
-        "${mod}+Shift+F12" = "exec ${gracefulPower "poweroff"}";
-        "${mod}+Shift+F11" = "exec ${gracefulPower "reboot"}";
-        "${mod}+Shift+F10" = if isMac then "exec ${gracefulPower "poweroff"}" else "exec systemctl suspend";
+        "${mod}+Shift+F12" = "exec systemctl poweroff";
+        "${mod}+Shift+F11" = "exec systemctl reboot";
+        "${mod}+Shift+F10" = "exec systemctl ${if isMac then "poweroff" else "suspend"}";
         "${mod}+Shift+F9" = "exec rfkill toggle bluetooth";
         "Alt+F4" = "kill";
         "${mod}+Shift+c" = "reload";
@@ -412,8 +409,8 @@ in
       bindgesture {
         swipe:4:left exec ${screenshotClip}
         swipe:4:right exec ${screenshotSave}
-        swipe:4:up exec ${gracefulPower "reboot"}
-        swipe:4:down exec ${gracefulPower "poweroff"}
+        swipe:4:up exec systemctl reboot
+        swipe:4:down exec systemctl poweroff
       }
       # Catch Edge's empty tooltip windows: float them, remove borders, snap to mouse, and prevent focus
       for_window [app_id="^$" title="^$"] floating enable, border none

@@ -65,9 +65,6 @@
       [credential]
           helper = ${lib.getExe pkgs.git-credential-keepassxc} --git-groups
 
-      [includeIf "gitdir:~/_git/"]
-        path = ~/.config/git/work
-
       [includeIf "gitdir:~/personal/"]
         path = ~/.config/git/personal
     '';
@@ -75,10 +72,6 @@
     ".config/git/personal".text = ''
       [credential "https://github.com"]
         username = 4c74356b41
-    '';
-
-    ".config/git/work".text = ''
-      # dummy
     '';
 
     ".config/git/ignore".text = ''
@@ -495,7 +488,7 @@
       Import-Module posh-git
       $GitPromptSettings.DefaultPromptSuffix.Text = ""
       $GitPromptSettings.DefaultPromptBeforeSuffix.Text = ' [$(get-date -Format "hh:mm:ss dd-MM-yyyy")]`n'
-      $GitPromptSettings.DefaultPromptPath.Text = '$( ( Get-PromptPath ) -replace "C:\\_git","#" )'
+      $GitPromptSettings.DefaultPromptPath.Text = '$( ( Get-PromptPath ) -replace "^~/_git","#" )'
       $GitPromptSettings.DefaultPromptAbbreviateGitDirectory = $true
       $PSDefaultParameterValues["Out-Default:OutVariable"] = "lw"
       Set-PSReadLineOption -PredictionViewStyle ListView -PredictionSource History

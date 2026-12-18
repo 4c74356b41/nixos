@@ -1,5 +1,4 @@
 {
-  config,
   inputs,
   lib,
   pkgs,
@@ -126,40 +125,6 @@
 
     services = {
       aurora-m5-sleep-policy.enable = false;
-
-      # Before greetd / user sessions stop during shutdown (including lid-close
-      # poweroff), ask Sway to close GUI windows cleanly so browsers/apps save
-      # session state without "didn't shut down properly" banners.
-      # Never restart/stop on nixos-rebuild switch, and guard ExecStop on actual
-      # system shutdown so rebuilding never kills live Sway workspaces.
-      graceful-sway-shutdown = {
-        description = "Gracefully close Sway windows before shutdown";
-        wantedBy = [ "multi-user.target" ];
-        after = [
-          "greetd.service"
-          "systemd-user-sessions.service"
-        ];
-        restartIfChanged = false;
-        stopIfChanged = false;
-        path = [
-          pkgs.sway
-          pkgs.coreutils
-        ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${lib.getExe' pkgs.coreutils "true"}";
-          ExecStop = pkgs.writeShellScript "graceful-sway-stop" ''
-            state="$(${lib.getExe' config.systemd.package "systemctl"} is-system-running 2>/dev/null || true)"
-            [ "$state" = "stopping" ] || exit 0
-            for sock in /run/user/*/sway-ipc.*.sock; do
-              [ -S "$sock" ] || continue
-              SWAYSOCK="$sock" swaymsg '[app_id=.*] kill; [class=.*] kill' >/dev/null 2>&1 || true
-              sleep 1.5
-            done
-          '';
-        };
-      };
 
       # Workaround for aurora-silicon/linux#4616 until PR #4624 lands:
       # trigger N1 (apple_centauri) firmware boot via debugfs (1 -> 2 -> 3)
