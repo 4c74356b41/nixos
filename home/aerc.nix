@@ -5,6 +5,7 @@
   ...
 }:
 let
+  xdgOpen = lib.getExe' pkgs.xdg-utils "xdg-open";
   mailPython = pkgs.python3.withPackages (ps: [ ps.secretstorage ]);
 
   # Reads a per-account password from RAM-only $XDG_RUNTIME_DIR/mail/creds/<slug>
@@ -517,7 +518,7 @@ in
         header-layout = "From|To,Cc|Bcc,Date,Subject";
       };
       compose = {
-        editor = "${pkgs.nano}/bin/nano";
+        editor = lib.getExe pkgs.nano;
         reply-to-self = false;
       };
       filters = {
@@ -530,8 +531,8 @@ in
         "text/html" = "html | colorize";
       };
       openers = {
-        "x-scheme-handler/http*" = "${pkgs.xdg-utils}/bin/xdg-open {}";
-        "application/pdf" = "${pkgs.xdg-utils}/bin/xdg-open {}";
+        "x-scheme-handler/http*" = "${xdgOpen} {}";
+        "application/pdf" = "${xdgOpen} {}";
       };
     };
   };

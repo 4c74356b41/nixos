@@ -1,35 +1,16 @@
 {
-  config,
+  inputs,
+  isMac,
   lib,
   pkgs,
-  helium-flake,
   ...
 }:
-let
-  isDesktop = config.networking.hostName == "desktop";
-  isMac = config.networking.hostName == "mac";
-  balancioDirectory = "${config.users.users.sway.home}/personal/balancio";
-  balancioFiles = [
-    "index.html"
-    "finances.json"
-    "btc-plan.js"
-    "farside-flows.js"
-    "btc-history.js"
-    "cycle-valuation.js"
-  ];
-in
 {
   imports = [
-    helium-flake.nixosModules.default
-    ./flatpak.nix
+    inputs.helium-flake.nixosModules.default
   ];
 
   time.timeZone = "Asia/Dubai";
-  # The mac host boots through Aurora's GRUB and cannot write EFI variables.
-  boot = lib.mkIf (!isMac) {
-    loader.systemd-boot.enable = true;
-    loader.efi.canTouchEfiVariables = true;
-  };
 
   nix = {
     gc = {
@@ -52,6 +33,11 @@ in
       enable = true;
       dns = "systemd-resolved";
     };
+    firewall.extraCommands = ''
+      iptables -A nixos-fw -p tcp --dport 22 -s 192.168.0.0/16 -j nixos-fw-accept
+      iptables -A nixos-fw -p tcp --dport 22 -s 10.0.0.0/8 -j nixos-fw-accept
+      iptables -A nixos-fw -p tcp --dport 22 -s 172.16.0.0/12 -j nixos-fw-accept
+    '';
   };
 
   programs = {
@@ -115,37 +101,36 @@ in
         "--new-window"
         "--start-maximized"
         "--ozone-platform=wayland"
-        (
-          if isMac then
-            "--enable-features=WaylandWindowDecorations"
-          else
-            "--enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations"
-        )
+        "--enable-features=${
+          lib.concatStringsSep "," (
+            lib.optionals (!isMac) [
+              "VaapiVideoDecodeLinuxGL"
+              "VaapiVideoDecoder"
+            ]
+            ++ [ "WaylandWindowDecorations" ]
+          )
+        }"
       ];
     };
   };
 
-  security.rtkit.enable = true;
-  # PAM service for hyprlock; keep fprintAuth off because hyprlock talks to
-  # fprintd natively in parallel with PAM password verification.
-  security.pam.services.hyprlock.fprintAuth = false;
+  security = {
+    rtkit.enable = true;
+    # PAM service for hyprlock; keep fprintAuth off because hyprlock talks to
+    # fprintd natively in parallel with PAM password verification.
+    pam.services.hyprlock.fprintAuth = false;
+  };
 
   services = {
-    speechd = {
-      enable = false;
-    };
+    speechd.enable = false;
     greetd = {
       enable = true;
-      settings = {
-        default_session = {
-          user = "greeter";
-          command = "${lib.getExe pkgs.tuigreet} --asterisks --user-menu --user-menu-min-uid 1000 --user-menu-max-uid 1001 --cmd sway";
-        };
+      settings.default_session = {
+        user = "greeter";
+        command = "${lib.getExe pkgs.tuigreet} --asterisks --user-menu --user-menu-min-uid 1000 --user-menu-max-uid 1001 --cmd sway";
       };
     };
-    onedrive = {
-      enable = true;
-    };
+    onedrive.enable = true;
     pipewire = {
       enable = true;
       alsa.enable = true;
@@ -167,85 +152,33 @@ in
         };
       };
     };
-    power-profiles-daemon = {
-      enable = config.networking.hostName == "laptop" || isMac;
-    };
-    upower = {
-      enable = config.networking.hostName == "laptop" || isMac;
-    };
-    resolved = {
+    resolved.enable = true;
+    gvfs.enable = true;
+    dbus.enable = true;
+    openssh = {
       enable = true;
-    };
-    gvfs = {
-      enable = true;
-    };
-    dbus = {
-      enable = true;
+      openFirewall = false;
     };
   };
 
-  zramSwap.enable = lib.mkIf isMac true;
+  systemd = {
+    # Avoid crash-looping before interactive `onedrive` login creates refresh_token.
+    user.services."onedrive@".unitConfig.ConditionPathExists = "%h/.config/%i/refresh_token";
 
-  # Avoid crash-looping before interactive `onedrive` login creates refresh_token.
-  systemd.user.services."onedrive@".unitConfig.ConditionPathExists = "%h/.config/%i/refresh_token";
+    services.greetd.serviceConfig = {
+      Type = "idle";
+      StandardInput = "tty";
+      StandardOutput = "tty";
+      StandardError = "journal";
+      TTYReset = true;
+      TTYVHangup = true;
+      TTYVTDisallocate = true;
+    };
+  };
 
   xdg.portal = {
     enable = true;
     wlr.enable = true;
-  };
-
-  services.openssh = {
-    enable = true;
-    openFirewall = false;
-  };
-
-  networking.firewall.extraCommands = ''
-    iptables -A nixos-fw -p tcp --dport 22 -s 192.168.0.0/16 -j nixos-fw-accept
-    iptables -A nixos-fw -p tcp --dport 22 -s 10.0.0.0/8 -j nixos-fw-accept
-    iptables -A nixos-fw -p tcp --dport 22 -s 172.16.0.0/12 -j nixos-fw-accept
-  '';
-
-  systemd.services.balancio-serve = lib.mkIf isDesktop {
-    description = "Publish Balancio files through Tailscale Serve";
-    wantedBy = [ "multi-user.target" ];
-    requires = [ "tailscaled.service" ];
-    after = [ "tailscaled.service" ];
-    unitConfig.RequiresMountsFor = balancioDirectory;
-    serviceConfig = {
-      Type = "oneshot";
-      StateDirectory = "balancio-serve";
-      StateDirectoryMode = "0700";
-    };
-    script = ''
-      source=${lib.escapeShellArg balancioDirectory}
-      for name in ${lib.escapeShellArgs balancioFiles}; do
-        if [ ! -f "$source/$name" ] || [ -L "$source/$name" ]; then
-          printf 'Missing regular Balancio file: %s\n' "$source/$name" >&2
-          exit 1
-        fi
-      done
-
-      ${lib.getExe pkgs.rsync} --recursive --times --checksum --delete-excluded \
-        ${lib.escapeShellArgs (map (name: "--include=/${name}") balancioFiles)} --exclude='*' \
-        -- "$source/" "$STATE_DIRECTORY/"
-      ${lib.getExe config.services.tailscale.package} serve --yes --bg --https=443 --set-path=/ "$STATE_DIRECTORY"
-    '';
-  };
-
-  systemd.paths.balancio-serve = lib.mkIf isDesktop {
-    description = "Watch Balancio files for changes";
-    wantedBy = [ "multi-user.target" ];
-    pathConfig.PathChanged = map (name: "${balancioDirectory}/${name}") balancioFiles;
-  };
-
-  systemd.services.greetd.serviceConfig = {
-    Type = "idle";
-    StandardInput = "tty";
-    StandardOutput = "tty";
-    StandardError = "journal";
-    TTYReset = true;
-    TTYVHangup = true;
-    TTYVTDisallocate = true;
   };
 
   virtualisation = {
@@ -278,6 +211,5 @@ in
     ];
   };
 
-  environment.variables.JAVA_HOME = "${pkgs.jdk17}"; # android studio fix
   system.stateVersion = "26.05";
 }

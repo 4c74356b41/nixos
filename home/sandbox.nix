@@ -2,13 +2,12 @@
   config,
   lib,
   pkgs,
-  isMac ? false,
   ...
 }:
 let
   bwrap = lib.getExe pkgs.bubblewrap;
-  mkdir = "${pkgs.coreutils}/bin/mkdir";
-  idBin = "${pkgs.coreutils}/bin/id";
+  mkdir = lib.getExe' pkgs.coreutils "mkdir";
+  idBin = lib.getExe' pkgs.coreutils "id";
 
   mkBwrapApp =
     {
@@ -69,22 +68,17 @@ let
         exec ${bwrap} "''${bwrap_args[@]}" -- ${realBin} ${argStr} "$@"
       '';
     in
-    lib.hiPrio (
-      pkgs.symlinkJoin {
-        name = "${name}-bwrap";
-        paths = [
-          wrapper
-          pkg
-        ];
-        postBuild = ''
-          rm -f "$out/bin/${binName}"
-          cp -L "${wrapper}/bin/${binName}" "$out/bin/${binName}"
-          chmod +x "$out/bin/${binName}"
-        '';
-      }
-    );
+    pkgs.symlinkJoin {
+      name = "${name}-bwrap";
+      paths = [ pkg ];
+      postBuild = ''
+        mkdir -p "$out/bin"
+        rm -f "$out/bin/${binName}"
+        ln -s "${wrapper}/bin/${binName}" "$out/bin/${binName}"
+      '';
+    };
 in
-lib.mkIf isMac {
+{
   home.packages = [
     pkgs.bubblewrap
     (mkBwrapApp {

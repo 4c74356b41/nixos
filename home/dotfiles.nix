@@ -1,5 +1,10 @@
-{ pkgs, ... }:
-
+{
+  config,
+  isMac,
+  lib,
+  pkgs,
+  ...
+}:
 {
   home.file = {
     ".config/networkmanager-dmenu/config.ini".text = ''
@@ -58,7 +63,7 @@
           autoSetupRemote = true
 
       [credential]
-          helper = ${pkgs.git-credential-keepassxc}/bin/git-credential-keepassxc --git-groups
+          helper = ${lib.getExe pkgs.git-credential-keepassxc} --git-groups
 
       [includeIf "gitdir:~/_git/"]
         path = ~/.config/git/work
@@ -81,6 +86,7 @@
 
       # OS Generated Files
       .DS_Store
+      *.DS_Store
       .DS_Store?
       ._*
       .Spotlight-V100
@@ -89,11 +95,14 @@
       Thumbs.db
       desktop.ini
 
-      # OS Swap/Backup
+      # Temp/Backup
       *~
       *.swp
       *.swo
-      *~
+      *.bak
+      *.backup
+      *.tmp
+      *.temp
 
       # IDE/Editor
       .vscode/settings.json
@@ -126,17 +135,20 @@
       .env.production.local
       Dockerfile.*.env
 
-      # Azure DevOps / Bicep
+      # Azure DevOps / Bicep / ARM Templates
       *.bicepparam*
       azresourcegroup.json
       aztfplan.json
       core.bicepparam.json
+      bicep.*.json
+      azuredeploy.parameters.json
 
       # Terraform
       *.tfstate
       *.tfstate.*
       .terraform/
       crash.log
+      .crash.log
       override.tf
       override.tf.json
       *_override.tf
@@ -144,8 +156,6 @@
       .terraformrc
       terraform.rc
       .terraform.lock.hcl
-      .crash.log
-      crash.log
       .terraform.tfstate*
       *.terraform.tfstate.backup
 
@@ -225,17 +235,7 @@
       *.exe~
       *.dll
       *.dylib
-      *.so
       *.dylib*
-
-      # Temp/Backup
-      *.bak
-      *.backup
-      *.tmp
-      *.temp
-      *.swp
-      *.swo
-      *~
 
       # Testing
       coverage/
@@ -251,22 +251,6 @@
       .ansible.cfg
       .ansible-lint
       .ansible-lint-cache
-
-      # Bicep
-      bicep.*.json
-
-      # ARM Templates
-      azuredeploy.parameters.json
-
-      # Miscellaneous
-      *.DS_Store
-      .DS_Store
-      ._*
-      .Spotlight-V100
-      .Trashes
-      ehthumbs.db
-      Thumbs.db
-      desktop.ini
 
       # system
       .bash_history
@@ -530,13 +514,14 @@
             gh run delete $($_.split('/') | Select-Object -Last 1)
           }
       }
+      ${lib.optionalString (!isMac) ''
 
-      # Android development
-      $env:ANDROID_HOME = "$HOME/Android/Sdk"
-      $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-      $env:PATH += ":$env:ANDROID_HOME/platform-tools"
-      $env:PATH += ":$env:ANDROID_HOME/emulator"
-
+        # Android development
+        $env:ANDROID_HOME = "$HOME/Android/Sdk"
+        $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+        $env:PATH += ":$env:ANDROID_HOME/platform-tools"
+        $env:PATH += ":$env:ANDROID_HOME/emulator"
+      ''}
       function base64-file-me ($b64, $filename = "b64.temp", $print = $true, $encode = $false) {
         if ($encode) {
           $fileBytes = [System.IO.File]::ReadAllBytes("$pwd/$filename")
@@ -550,7 +535,6 @@
           }
         }
       }
-
     '';
 
     ".config/google-chrome/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json".text = ''
@@ -561,7 +545,7 @@
         ],
         "description": "KeePassXC integration with native messaging support",
         "name": "org.keepassxc.keepassxc_browser",
-        "path": "/etc/profiles/per-user/sway/bin/keepassxc-proxy",
+        "path": "/etc/profiles/per-user/${config.home.username}/bin/keepassxc-proxy",
         "type": "stdio"
       }
     '';
@@ -580,8 +564,5 @@
     "d %h/_git 0755 - - -"
     "d %h/downloads 0755 - - -"
     "d %h/dl 0755 - - -"
-    "d %h/.config/git 0755 - - -"
-    "d %h/.config/powershell 0755 - - -"
-    "d %h/.config/onedrive 0755 - - -"
   ];
 }

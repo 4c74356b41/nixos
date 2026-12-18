@@ -4,11 +4,20 @@
   pkgs,
   ...
 }:
+let
+  pwsh = lib.getExe' pkgs.powershell "pwsh";
+  jsonSettings = {
+    "editor.autoIndent" = "advanced";
+    "editor.insertSpaces" = true;
+    "editor.tabSize" = 2;
+    "editor.defaultFormatter" = "vscode.json-language-features";
+  };
+in
 {
   programs = {
     foot = {
-      settings.main.shell = "${pkgs.powershell}/bin/pwsh";
       enable = true;
+      settings.main.shell = pwsh;
     };
     keepassxc = {
       enable = true;
@@ -33,9 +42,7 @@
 
           EnableCopyOnDoubleClick = true;
         };
-        FdoSecrets = {
-          enabled = true;
-        };
+        FdoSecrets.enabled = true;
       };
     };
     vscode = {
@@ -144,18 +151,8 @@
           "git.openRepositoryInParentFolders" = "never";
 
           # --- Language Specifics ---
-          "[json]" = {
-            "editor.autoIndent" = "advanced";
-            "editor.insertSpaces" = true;
-            "editor.tabSize" = 2;
-            "editor.defaultFormatter" = "vscode.json-language-features";
-          };
-          "[jsonc]" = {
-            "editor.autoIndent" = "advanced";
-            "editor.insertSpaces" = true;
-            "editor.tabSize" = 2;
-            "editor.defaultFormatter" = "vscode.json-language-features";
-          };
+          "[json]" = jsonSettings;
+          "[jsonc]" = jsonSettings;
           "[nix]" = {
             "editor.defaultFormatter" = "jnoortheen.nix-ide";
             "editor.formatOnType" = true;
@@ -173,12 +170,10 @@
           # --- Nix IDE System Paths ---
           "nix.enableLanguageServer" = true;
           "nix.formatterPath" = "nix3-fmt";
-          "nix.serverPath" = "${pkgs.nixd}/bin/nixd";
+          "nix.serverPath" = lib.getExe pkgs.nixd;
 
           # --- PowerShell ---
-          "powershell.powerShellAdditionalExePaths" = {
-            "local" = "${pkgs.powershell}/bin/pwsh";
-          };
+          "powershell.powerShellAdditionalExePaths".local = pwsh;
           "powershell.codeFormatting.autoCorrectAliases" = true;
           "powershell.codeFormatting.pipelineIndentationStyle" = "IncreaseIndentationForFirstPipeline";
           "powershell.codeFormatting.useCorrectCasing" = true;
