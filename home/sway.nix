@@ -388,6 +388,8 @@ in
       };
     };
     extraConfig = ''
+      bindswitch --locked lid:on output * dpms off
+      bindswitch --locked lid:off output * dpms on
       bindgesture {
         swipe:4:left exec ${screenshotClip}
         swipe:4:right exec ${screenshotSave}

@@ -132,9 +132,6 @@
     # Tell libinput to ignore raw macsmc-input events so Sway only sees the
     # translated KEY_DELETE from the virtual keyboard below, while logind
     # (HandleLidSwitch) and fprintd keep direct access to SW_LID / Touch ID.
-    udev.extraRules = ''
-      ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Apple SMC power/lid events", ENV{LIBINPUT_IGNORE_DEVICE}="1"
-    '';
   };
 
   systemd = {
