@@ -104,7 +104,7 @@
     # - swap_fn_leftctrl=1 & swap_opt_cmd=1: bottom-left row becomes
     #   [Ctrl] [Fn] [Win/Mod4] [Alt/Mod1] [Space] (standard PC laptop order).
     extraModprobeConfig = ''
-      options hid_apple fnmode=2 swap_fn_leftctrl=1 swap_opt_cmd=1
+      options hid_apple fnmode=2 swap_fn_leftctrl=1 swap_opt_cmd=1 iso_layout=0
     '';
   };
 
@@ -119,9 +119,9 @@
     # The power/Touch ID button is rebound to Delete below (holding it ~10s still
     # triggers SMC hardware poweroff in an emergency).
     logind.settings.Login = {
-      HandleLidSwitch = "poweroff";
-      HandleLidSwitchExternalPower = "poweroff";
-      HandleLidSwitchDocked = "poweroff";
+      HandleLidSwitch = "ignore";
+      HandleLidSwitchExternalPower = "ignore";
+      HandleLidSwitchDocked = "ignore";
       HandlePowerKey = "ignore";
       HandlePowerKeyLongPress = "ignore";
       HandleSuspendKey = "poweroff";
