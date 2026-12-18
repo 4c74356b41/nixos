@@ -137,7 +137,7 @@ in
 
       window.commands = [
         {
-          criteria.app_id = "^(code|helium|microsoft-edge|chromium(-browser)?)$";
+          criteria.app_id = "^(code|helium|chromium(-browser)?)$";
           command = "border normal 5";
         }
       ];
@@ -175,34 +175,18 @@ in
 
       bars = [ ];
 
-      startup = map (cmd: { command = cmd; }) (
-        [
-          "foot"
-          "foot"
-          "code"
-        ]
-        ++ (
-          if isMac then
-            [
-              "Telegram"
-              "zapzap"
-              "chromium"
-            ]
-          else
-            [
-              "flatpak run org.telegram.desktop"
-              "flatpak run com.rtosta.zapzap"
-              "flatpak run org.mozilla.thunderbird_esr"
-              "exec flatpak run --socket=wayland --socket=pulseaudio com.microsoft.Edge --ozone-platform-hint=wayland --enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations --ignore-gpu-blocklist --enable-gpu-rasterization --enable-zero-copy"
-            ]
-        )
-        ++ [
-          "keepassxc"
-          "ksnip"
-          "helium"
-          "copyq --start-server"
-        ]
-      );
+      startup = map (cmd: { command = cmd; }) [
+        "foot"
+        "foot"
+        "code"
+        "Telegram"
+        "zapzap"
+        "chromium"
+        "keepassxc"
+        "ksnip"
+        "helium"
+        "copyq --start-server"
+      ];
 
       input = {
         "type:keyboard" = {
@@ -265,7 +249,6 @@ in
             ];
             "3" = [
               "org.keepassxc.KeePassXC"
-              "org.mozilla.thunderbird_esr"
               "aerc"
             ];
             "4" = [ "org.ksnip.ksnip" ];
@@ -274,7 +257,6 @@ in
             "7" = [ "code" ];
             "8" = [ "helium" ];
             "9" = [
-              "microsoft-edge"
               "chromium-browser"
               "chromium"
             ];
@@ -412,9 +394,6 @@ in
         swipe:4:up exec systemctl reboot
         swipe:4:down exec systemctl poweroff
       }
-      # Catch Edge's empty tooltip windows: float them, remove borders, snap to mouse, and prevent focus
-      for_window [app_id="^$" title="^$"] floating enable, border none
-      no_focus [app_id="^$" title="^$"]
     '';
   };
 }

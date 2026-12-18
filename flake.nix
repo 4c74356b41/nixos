@@ -17,10 +17,6 @@
       url = "github:openclaw/nix-openclaw/e168a3af779276b2484b9bea74e6acc276ca7f43";
     };
 
-    nix-flatpak = {
-      url = "github:gmodena/nix-flatpak/440818969ac2cbd77bfe025e884d0aa528991374";
-    };
-
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";

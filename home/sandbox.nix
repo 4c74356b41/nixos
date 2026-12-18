@@ -91,8 +91,6 @@ in
       pkg = pkgs.ksnip;
       shareNet = false;
     })
-  ]
-  ++ lib.optionals isMac [
     (mkBwrapApp {
       name = "telegram";
       pkg = pkgs.telegram-desktop;
@@ -102,10 +100,13 @@ in
         # nested bwrap so WebKitWebProcess/WebKitNetworkProcess don't fail
         # re-mounting /etc/resolv.conf or /sys inside the outer sandbox.
         WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS = "1";
-        # Force CPU/SHM rendering in WebKitGTK 2.54 so Mini Apps render cleanly
-        # inside Telegram's in-process QWaylandCompositor (which lacks
-        # EGL_WL_bind_wayland_display on Mesa 27 / Aurora G18).
+        # Avoid WebKitGTK DMABUF black screen in Mini Apps embedded via
+        # Telegram's in-process QWaylandCompositor.
         WEBKIT_DISABLE_DMABUF_RENDERER = "1";
+      }
+      // lib.optionalAttrs isMac {
+        # Force CPU/SHM rendering in WebKitGTK 2.54 on Aurora G18 / Mesa 27
+        # (QWaylandCompositor lacks EGL_WL_bind_wayland_display).
         WEBKIT_DISABLE_COMPOSITING_MODE = "1";
         WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1";
       };
@@ -113,7 +114,7 @@ in
     (mkBwrapApp {
       name = "zapzap";
       pkg = pkgs.zapzap;
-      extraEnv = {
+      extraEnv = lib.optionalAttrs isMac {
         # Workaround for Aurora G18 GPU EIO fault in QtWebEngine: Chromium
         # disables GPU compositing, and Qt Quick's RHI scene graph (used by
         # QWebEngineView) also needs the software backend so MainWindow commits
@@ -127,7 +128,15 @@ in
       pkg = pkgs.chromium;
       extraArgs = [
         "--ozone-platform=wayland"
-        "--enable-features=WaylandWindowDecorations"
+        "--enable-features=${
+          lib.concatStringsSep "," (
+            lib.optionals (!isMac) [
+              "VaapiVideoDecodeLinuxGL"
+              "VaapiVideoDecoder"
+            ]
+            ++ [ "WaylandWindowDecorations" ]
+          )
+        }"
       ];
     })
   ];

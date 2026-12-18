@@ -166,8 +166,7 @@
       settings = {
         PermitRootLogin = "no";
         KbdInteractiveAuthentication = false;
-        # Flip to false after adding your public key to users.users.sway.openssh.authorizedKeys.keys.
-        PasswordAuthentication = true;
+        PasswordAuthentication = false;
       };
     };
   };

@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
@@ -19,7 +18,6 @@ in
 {
   imports = [
     ./hardware.nix
-    inputs.nix-flatpak.nixosModules.nix-flatpak
   ];
 
   boot.loader = {
@@ -27,36 +25,9 @@ in
     efi.canTouchEfiVariables = true;
   };
 
-  services = {
-    tailscale.enable = true;
-
-    flatpak = {
-      enable = true;
-      packages = [
-        "org.telegram.desktop"
-        "com.rtosta.zapzap"
-        "org.mozilla.thunderbird_esr"
-        "com.microsoft.Edge"
-      ];
-      update = {
-        onActivation = true;
-        auto = {
-          enable = true;
-          onCalendar = "daily";
-        };
-      };
-    };
-  };
+  services.tailscale.enable = true;
 
   systemd = {
-    # Wait for network before running boot-time Flatpak sync so it doesn't
-    # fail once on DNS resolution and wait 60s to retry (unit is on default.target,
-    # so it does not delay login/greetd).
-    services.flatpak-managed-install = {
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-    };
-
     services.balancio-serve = {
       description = "Publish Balancio files through Tailscale Serve";
       wantedBy = [ "multi-user.target" ];
