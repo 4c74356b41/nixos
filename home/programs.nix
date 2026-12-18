@@ -44,7 +44,10 @@ in
           EnableCopyOnDoubleClick = true;
           QuickUnlock = isMac;
         };
-        FdoSecrets.Enabled = true;
+        FdoSecrets = {
+          Enabled = true;
+          ConfirmAccessItem = false;
+        };
         SSHAgent.Enabled = true;
       };
     };

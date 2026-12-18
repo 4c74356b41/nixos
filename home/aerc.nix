@@ -281,7 +281,7 @@ let
                 f"Patterns {acc['patterns']}",
                 "Create Both",
                 "Expunge Both",
-                "Remove None",
+                "Remove Both",
                 "CopyArrivalDate yes",
                 "SyncState *",
             ]
@@ -320,7 +320,7 @@ let
                 f"from = {acc['from_addr']}",
                 f"postpone = {acc['postpone']}",
                 f"check-mail-cmd = {MAIL_SYNC_SELF} --sync-only",
-                "check-mail = 3m",
+                "check-mail-timeout = 5m",
             ]
             if acc["copy_to"]:
                 aerc_lines.append(f"copy-to = {acc['copy_to']}")
@@ -509,6 +509,7 @@ in
         force-client-threads = true;
         fuzzy-complete = true;
         sidebar-width = 22;
+        message-list-split = "horizontal 16";
         timestamp-format = "2006-01-02 15:04";
         this-day-time-format = "15:04";
         this-week-time-format = "Mon 15:04";
@@ -558,27 +559,29 @@ in
     ];
   };
 
-  systemd.user.services.mail-sync = {
-    Unit = {
-      Description = "Sync mail via mbsync using KeePassXC FdoSecrets";
-    };
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${lib.getExe mailSync} --background";
-    };
-  };
-
-  systemd.user.timers.mail-sync = {
-    Unit = {
-      Description = "Periodic mail sync (mbsync + KeePassXC)";
-    };
-    Timer = {
-      OnStartupSec = "1m";
-      OnUnitActiveSec = "3m";
-      Persistent = false;
-    };
-    Install = {
-      WantedBy = [ "default.target" ];
-    };
+  # Extend upstream aerc default keybindings with intuitive navigation + manual sync.
+  xdg.configFile."aerc/binds.conf" = {
+    force = true;
+    text =
+      let
+        upstreamBinds = builtins.readFile "${pkgs.aerc}/share/aerc/binds.conf";
+      in
+      ''
+        <A-Left> = :prev-tab<Enter>
+        <A-Right> = :next-tab<Enter>
+        <F5> = :check-mail<Enter>
+      ''
+      + builtins.replaceStrings
+        [ "[messages]\n" ]
+        [
+          ''
+            [messages]
+            <A-Up> = :prev-folder<Enter>
+            <A-Down> = :next-folder<Enter>
+            <Del> = :delete<Enter>
+            <A-Del> = :choose -o y 'Really delete this folder?' 'rmdir -f'<Enter>
+          ''
+        ]
+        upstreamBinds;
   };
 }

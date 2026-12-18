@@ -249,16 +249,19 @@
         after = [
           "greetd.service"
           "systemd-user-sessions.service"
+          "user.slice"
         ];
         restartIfChanged = false;
         stopIfChanged = false;
         path = [
           pkgs.sway
           pkgs.coreutils
+          pkgs.procps
         ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          TimeoutStopSec = "15s";
           ExecStart = "${lib.getExe' pkgs.coreutils "true"}";
           ExecStop = pkgs.writeShellScript "graceful-sway-stop" ''
             state="$(${lib.getExe' config.systemd.package "systemctl"} is-system-running 2>/dev/null || true)"
@@ -266,7 +269,12 @@
             for sock in /run/user/*/sway-ipc.*.sock; do
               [ -S "$sock" ] || continue
               SWAYSOCK="$sock" swaymsg '[app_id=.*] kill; [class=.*] kill' >/dev/null 2>&1 || true
-              sleep 1.5
+            done
+            # Wait for browsers to finish flushing session state ("exit_type": "Normal")
+            # before user.slice / session scopes receive SIGTERM.
+            for _ in $(seq 1 40); do
+              pgrep '(^|\.)(helium|chromium|chrome)' >/dev/null 2>&1 || break
+              sleep 0.2
             done
           '';
         };
