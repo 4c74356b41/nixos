@@ -81,8 +81,7 @@
       #bluetooth.disabled,
       #bluetooth.off,
       #network.disconnected,
-      #network.disabled,
-      #network.linked {
+      #network.disabled {
         background-color: #6c7086;
       }
 
@@ -137,6 +136,11 @@
         family = "ipv4";
 
         format-wifi = "wifi";
+        # Waybar 0.15 clears both IPv4 and IPv6 caches on any global RTM_DELADDR
+        # (e.g. IPv6 privacy rotation or DHCPv6 DAD failure), dropping into "linked"
+        # even while IPv4 and the default route are up. Offline states still hit
+        # "disconnected" / "disabled".
+        format-linked = "wifi";
         format-disconnected = "off";
         format-disabled = "off";
         tooltip = false;
@@ -148,7 +152,6 @@
         # apple_centauri's nl80211 state causes Waybar to fall through from
         # format-wifi to format-ethernet/format ({ifname} = wlp1s0f0).
         format-ethernet = "wifi";
-        format-linked = "off";
         format = "wifi";
       };
 
