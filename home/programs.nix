@@ -15,6 +15,15 @@ let
   };
 in
 {
+  home.file.".vscode/argv.json" = {
+    force = true;
+    text = builtins.toJSON {
+      enable-crash-reporter = true;
+      crash-reporter-id = "ba34b5a2-e4b5-498f-b124-c9ffc988aac8";
+      password-store = "gnome-libsecret";
+    };
+  };
+
   programs = {
     foot = {
       enable = true;
@@ -159,10 +168,6 @@ in
           # --- Language Specifics ---
           "[json]" = jsonSettings;
           "[jsonc]" = jsonSettings;
-          "[nix]" = {
-            "editor.formatOnSave" = false;
-            "editor.formatOnType" = false;
-          };
           "[python]" = {
             "editor.formatOnType" = true;
           };
@@ -172,10 +177,6 @@ in
             "editor.tabSize" = 2;
             "editor.defaultFormatter" = "redhat.vscode-yaml";
           };
-
-          # --- Nix IDE System Paths ---
-          "nix.enableLanguageServer" = true;
-          "nix.serverPath" = lib.getExe pkgs.nixd;
 
           # --- PowerShell ---
           "powershell.powerShellAdditionalExePaths".local = pwsh;
@@ -211,16 +212,9 @@ in
         };
 
         extensions = with pkgs.vscode-extensions; [
-          hashicorp.terraform
-          ms-python.debugpy
-          ms-python.python
-          ms-python.vscode-pylance
-          ms-python.vscode-python-envs
+          github.vscode-pull-request-github
           ms-vscode.powershell
-          ms-kubernetes-tools.vscode-kubernetes-tools
           vscodevim.vim
-          jnoortheen.nix-ide
-          redhat.vscode-yaml
         ];
       };
     };

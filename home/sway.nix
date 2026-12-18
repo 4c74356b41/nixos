@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   isMac,
   ...
 }:
@@ -42,6 +43,73 @@ let
       "${prefix}+${key}" = "workspace number ${toString ws}";
       "${prefix}+Shift+${key}" = "move container to workspace number ${toString ws}";
     }) bindings;
+
+  aocDesc = "AOC Q32V5CE VSANCJA000111";
+  viewsonicDesc = "ViewSonic Corporation VG2709U-2K XSR251000350";
+
+  swayLayout = pkgs.writeShellScript "sway-layout" ''
+    set -euo pipefail
+    mode="''${1:-dual}"
+
+    outputs_json="$(swaymsg -t get_outputs)"
+
+    find_output_by_desc() {
+      ${pkgs.jq}/bin/jq -r --arg d "$1" '.[] | select(.active and (.make + " " + .model + " " + .serial) == $d) | .name' <<<"$outputs_json" | head -n1
+    }
+
+    find_first_external() {
+      ${pkgs.jq}/bin/jq -r '.[] | select(.active and .name != "eDP-1") | .name' <<<"$outputs_json" | head -n1
+    }
+
+    assign_ws() {
+      local ws="$1"
+      shift
+      local primary="$1"
+      swaymsg "workspace \"$ws\" output $*" >/dev/null 2>&1 || true
+      if swaymsg -t get_workspaces | ${pkgs.jq}/bin/jq -e --arg n "$ws" '.[] | select(.num == ($n | tonumber))' >/dev/null; then
+        swaymsg "[workspace=\"$ws\"] move workspace to output $primary" >/dev/null 2>&1 || true
+      fi
+    }
+
+    case "$mode" in
+      single)
+        for ws in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          assign_ws "$ws" eDP-1
+        done
+        ;;
+      dual)
+        ext="$(find_first_external)"
+        if [ -z "$ext" ]; then
+          exit 0
+        fi
+        for ws in 1 2 3 4 5 6; do
+          assign_ws "$ws" eDP-1 "$ext"
+        done
+        for ws in 7 8 9 10 11 12; do
+          assign_ws "$ws" "$ext" eDP-1
+        done
+        ;;
+      triple)
+        aoc="$(find_output_by_desc "${aocDesc}")"
+        viewsonic="$(find_output_by_desc "${viewsonicDesc}")"
+        if [ -z "$aoc" ] || [ -z "$viewsonic" ]; then
+          exit 0
+        fi
+        # Laptop: tg/zapzap (2), keepass/aerc (3), ksnip (4), plus 5-6
+        for ws in 2 3 4 5 6; do
+          assign_ws "$ws" eDP-1 "$viewsonic" "$aoc"
+        done
+        # 3rd screen (ViewSonic, right): terminals (1) and VS Code (7)
+        for ws in 1 7; do
+          assign_ws "$ws" "$viewsonic" "$aoc" eDP-1
+        done
+        # 2nd screen (AOC, left): browsers (8, 9) and 10-12
+        for ws in 8 9 10 11 12; do
+          assign_ws "$ws" "$aoc" "$viewsonic" eDP-1
+        done
+        ;;
+    esac
+  '';
 in
 {
   programs.hyprlock = {
@@ -183,6 +251,7 @@ in
         "zapzap"
         "chromium"
         "keepassxc"
+        "foot --app-id=aerc -T aerc aerc"
         "ksnip"
         "helium"
         "copyq --start-server"
@@ -397,5 +466,73 @@ in
         swipe:4:down exec systemctl poweroff
       }
     '';
+  };
+
+  services.kanshi = lib.mkIf isMac {
+    enable = true;
+    systemdTarget = "sway-session.target";
+    settings = [
+      {
+        profile = {
+          name = "undocked";
+          outputs = [
+            {
+              criteria = "eDP-1";
+              status = "enable";
+              scale = 2.0;
+              position = "0,0";
+            }
+          ];
+          exec = [ "${swayLayout} single" ];
+        };
+      }
+      {
+        profile = {
+          name = "docked-dual";
+          outputs = [
+            {
+              criteria = "*";
+              status = "enable";
+              position = "0,0";
+            }
+            {
+              criteria = "eDP-1";
+              status = "enable";
+              scale = 2.0;
+              position = "524,1440";
+            }
+          ];
+          exec = [ "${swayLayout} dual" ];
+        };
+      }
+      {
+        profile = {
+          name = "docked-triple";
+          outputs = [
+            {
+              criteria = aocDesc;
+              status = "enable";
+              mode = "2560x1440@74.994Hz";
+              scale = 1.0;
+              position = "0,0";
+            }
+            {
+              criteria = viewsonicDesc;
+              status = "enable";
+              mode = "2560x1440@74.999Hz";
+              scale = 1.0;
+              position = "2560,0";
+            }
+            {
+              criteria = "eDP-1";
+              status = "enable";
+              scale = 2.0;
+              position = "1804,1440";
+            }
+          ];
+          exec = [ "${swayLayout} triple" ];
+        };
+      }
+    ];
   };
 }

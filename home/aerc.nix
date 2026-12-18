@@ -40,7 +40,7 @@ let
     MBSYNC_BIN = ${builtins.toJSON (lib.getExe' pkgs.isync "mbsync")}
     MAIL_CRED_BIN = ${builtins.toJSON (lib.getExe mailCred)}
     MAIL_SYNC_SELF = ${builtins.toJSON "${config.home.profileDirectory}/bin/mail-sync"}
-    CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt"
+    CA_BUNDLE = ${builtins.toJSON "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"}
     MAILDIR_ROOT = Path.home() / ".local" / "share" / "mail"
     AERC_ACCOUNTS_LINK = Path.home() / ".config" / "aerc" / "accounts.conf"
 
