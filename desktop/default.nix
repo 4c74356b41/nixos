@@ -62,14 +62,5 @@ in
     };
   };
 
-  # Android development
-  environment.variables.JAVA_HOME = "${pkgs.jdk17}";
-
-  home-manager.users.sway = {
-    imports = [ ../home/openclaw.nix ];
-    home.packages = with pkgs; [
-      android-tools
-      jdk17
-    ];
-  };
+  home-manager.users.sway.imports = [ ../home/openclaw.nix ];
 }

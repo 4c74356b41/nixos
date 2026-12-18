@@ -304,7 +304,6 @@
       "wheel"
       "podman"
       "networkmanager"
-      "adbusers"
       "kvm"
     ];
   };

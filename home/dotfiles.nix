@@ -1,10 +1,183 @@
 {
   config,
-  isMac,
   lib,
   pkgs,
   ...
 }:
+let
+  globalIgnore = ''
+    # AI / Agent Local State
+    .claude
+
+    # Nix & Direnv
+    result
+    result-*
+    .direnv/
+    **/.nixos-test-history
+
+    # OS Generated Files
+    .DS_Store
+    *.DS_Store
+    .DS_Store?
+    ._*
+    .Spotlight-V100
+    .Trashes
+    ehthumbs.db
+    Thumbs.db
+    desktop.ini
+
+    # Temp/Backup
+    *~
+    *.swp
+    *.swo
+    *.bak
+    *.backup
+    *.tmp
+    *.temp
+
+    # IDE/Editor
+    .vscode/settings.json
+    .vscode/tasks.json
+    .vscode/launch.json
+    .vscode/**/*.code-snippets
+    .idea/
+    *.code-workspace
+    .project
+    .settings/
+    .classpath
+
+    # Logs/Debug
+    *.log
+    npm-debug.log*
+    yarn-debug.log*
+    yarn-error.log*
+    lerna-debug.log*
+    .pnpm-debug.log*
+
+    # Dependencies & Local Env Secrets
+    node_modules/
+    .pnp
+    .pnp.js
+    .yarn/
+    .env
+    .env.local
+    .env.development.local
+    .env.test.local
+    .env.production.local
+    Dockerfile.*.env
+    .git-credentials
+
+    # Azure DevOps / Bicep / ARM Templates
+    *.bicepparam*
+    azresourcegroup.json
+    aztfplan.json
+    core.bicepparam.json
+    bicep.*.json
+    azuredeploy.parameters.json
+
+    # Terraform
+    *.tfstate
+    *.tfstate.*
+    .terraform/
+    crash.log
+    .crash.log
+    override.tf
+    override.tf.json
+    *_override.tf
+    *_override.tf.json
+    .terraformrc
+    terraform.rc
+    .terraform.lock.hcl
+    .terraform.tfstate*
+    *.terraform.tfstate.backup
+
+    # Python
+    __pycache__/
+    *.py[cod]
+    *$py.class
+    *.so
+    .Python
+    build/
+    develop-eggs/
+    dist/
+    eggs/
+    .eggs/
+    sdist/
+    wheels/
+    *.egg-info/
+    .installed.cfg
+    *.egg
+    pip-log.txt
+    pip-delete-this-directory.txt
+
+    # Python Virtual Env
+    venv/
+    env/
+    ENV/
+    env.bak/
+    venv.bak/
+    .venv/
+
+    # Jupyter
+    .ipynb_checkpoints/
+    .ipynb_checkpoints
+    *.ipynb_checkpoints
+
+    # Pytest
+    .pytest_cache/
+    .coverage
+    htmlcov/
+    .cache
+    nosetests.xml
+    coverage.xml
+    *.cover
+    *.pytest_cache/
+    hypothesis/
+
+    # Kubernetes/Helm
+    *.kubeconfig
+    .kube/
+    .kubeconfig
+    values-local.yaml
+    Chart.lock
+    /charts
+
+    # Docker Local Overrides
+    docker-compose.override.yml
+    docker-compose.*.yml
+
+    # PowerShell
+    *.ps1~
+    pwsh_history
+    PSReadLine/
+
+    # CI/CD
+    !.github/workflows/
+    !.azure-pipelines/
+
+    # Binaries/Artifacts
+    *.exe
+    *.exe~
+    *.dll
+    *.dylib
+    *.dylib*
+
+    # Testing
+    coverage/
+    .nyc_output
+    test-results/
+    test-output/
+
+    # Azure CLI
+    .azcopy/
+    az-session.json
+
+    # Ansible
+    .ansible.cfg
+    .ansible-lint
+    .ansible-lint-cache
+  '';
+in
 {
   home.file = {
     ".config/networkmanager-dmenu/config.ini".text = ''
@@ -67,6 +240,9 @@
 
       [includeIf "gitdir:~/personal/"]
         path = ~/.config/git/personal
+
+      [includeIf "gitdir:~/nixos/"]
+        path = ~/.config/git/personal
     '';
 
     ".config/git/personal".text = ''
@@ -74,253 +250,65 @@
         username = 4c74356b41
     '';
 
-    ".config/git/ignore".text = ''
-      .claude
-
-      # OS Generated Files
-      .DS_Store
-      *.DS_Store
-      .DS_Store?
-      ._*
-      .Spotlight-V100
-      .Trashes
-      ehthumbs.db
-      Thumbs.db
-      desktop.ini
-
-      # Temp/Backup
-      *~
-      *.swp
-      *.swo
-      *.bak
-      *.backup
-      *.tmp
-      *.temp
-
-      # IDE/Editor
-      .vscode/settings.json
-      .vscode/tasks.json
-      .vscode/launch.json
-      .vscode/**/*.code-snippets
-      .idea/
-      *.code-workspace
-      .project
-      .settings/
-      .classpath
-
-      # Logs/Debug
-      *.log
-      npm-debug.log*
-      yarn-debug.log*
-      yarn-error.log*
-      lerna-debug.log*
-      .pnpm-debug.log*
-
-      # Dependencies
-      node_modules/
-      .pnp
-      .pnp.js
-      .yarn/
-      .env
-      .env.local
-      .env.development.local
-      .env.test.local
-      .env.production.local
-      Dockerfile.*.env
-
-      # Azure DevOps / Bicep / ARM Templates
-      *.bicepparam*
-      azresourcegroup.json
-      aztfplan.json
-      core.bicepparam.json
-      bicep.*.json
-      azuredeploy.parameters.json
-
-      # Terraform
-      *.tfstate
-      *.tfstate.*
-      .terraform/
-      crash.log
-      .crash.log
-      override.tf
-      override.tf.json
-      *_override.tf
-      *_override.tf.json
-      .terraformrc
-      terraform.rc
-      .terraform.lock.hcl
-      .terraform.tfstate*
-      *.terraform.tfstate.backup
-
-      # Python
-      __pycache__/
-      *.py[cod]
-      *$py.class
-      *.so
-      .Python
-      build/
-      develop-eggs/
-      dist/
-      downloads/
-      eggs/
-      .eggs/
-      lib/
-      lib64/
-      parts/
-      sdist/
-      var/
-      wheels/
-      *.egg-info/
-      .installed.cfg
-      *.egg
-      MANIFEST
-      pip-log.txt
-      pip-delete-this-directory.txt
-
-      # Python Virtual Env
-      venv/
-      env/
-      ENV/
-      env.bak/
-      venv.bak/
-      .venv/
-
-      # Jupyter
-      .ipynb_checkpoints/
-      .ipynb_checkpoints
-      *.ipynb_checkpoints
-
-      # Pytest
-      .pytest_cache/
-      .coverage
-      htmlcov/
-      .cache
-      nosetests.xml
-      coverage.xml
-      *.cover
-      *.pytest_cache/
-      hypothesis/
-
-      # Kubernetes/Helm
-      *.kubeconfig
-      .kube/
-      .kubeconfig
-      values-local.yaml
-      Chart.lock
-      /charts
-
-      # Docker
-      Dockerfile*
-      docker-compose.override.yml
-      docker-compose.*.yml
-
-      # PowerShell
-      *.ps1~
-      pwsh_history
-      PSReadLine/
-
-      # CI/CD
-      !.github/workflows/
-      !.azure-pipelines/
-
-      # Binaries/Artifacts
-      *.exe
-      *.exe~
-      *.dll
-      *.dylib
-      *.dylib*
-
-      # Testing
-      coverage/
-      .nyc_output
-      test-results/
-      test-output/
-
-      # Azure CLI
-      .azcopy/
-      az-session.json
-
-      # Ansible
-      .ansible.cfg
-      .ansible-lint
-      .ansible-lint-cache
-
-      # system
-      .bash_history
-      .bash_logout
-      .bash_profile
-      .bashrc
-      .config/Thunar/
-      .config/VSCodium/
-      .config/copyq/
-      .config/dconf/
-      .config/lxqt/
-      .config/od/
-      .config/pavucontrol.ini
-      .config/pulse/
-      .config/systemd/
-      .config/toolbox/
-      .config/user-dirs.locale
-      .config/xarchiver/
-      .config/xfce4/
-      .dotfiles/
-      .git-credentials
-      .local/
-      .mozilla/
-      .pki/
-      .sudo_as_admin_successful
-      .var/
-      .vscode-oss/
-
-      # personal
-      _git/
-      od/
-    '';
+    ".config/git/ignore".text = globalIgnore;
+    ".antigravityignore".text = globalIgnore;
+    "_git/.antigravityignore".text = globalIgnore;
 
     ".config/powershell/Microsoft.PowerShell_profile.ps1".text = ''
-      if ((@(Get-ChildItem "$HOME/.local/share/powershell/Modules" -Directory -ErrorAction SilentlyContinue | Where-Object Name -in "posh-git", "az", "microsoft.graph")).Count -lt 3) {
+      if (-not (Test-Path "$HOME/.local/share/powershell/Modules/posh-git")) {
         Register-PSRepository -Default -ErrorAction SilentlyContinue
         Set-PSRepository -Name "PSGallery" -InstallationPolicy Trusted -ErrorAction SilentlyContinue
-        "posh-git","az","microsoft.graph" | ForEach-Object { Install-Module $_ -Force }
+        Install-Module "posh-git" -Force
       }
 
-      function debug-me() { Set-PSBreakpoint -Variable StackTrace -Mode Write }
-      function copy-me( $name ) { New-Variable -Name $name -Value $lw.clone() -Scope Global }
       New-Alias -Name ctj -Value ConvertTo-Json
       New-Alias -Name cfj -Value ConvertFrom-Json
-      New-Alias -Name d -Value podman
-      New-Alias -Name k -Value kubectl
-      New-Alias -Name f -Value flux
-      New-Alias -Name i -Value istioctl
 
       function New-BashStyleAlias([string]$name, [string]$command) {
         $sb = [scriptblock]::Create($command)
         New-Item "Function:\global:$name" -Value $sb | Out-Null
       }
 
-      # podman
-      New-BashStyleAlias dr  'podman rm @args'
-      New-BashStyleAlias dri 'podman rmi @args'
-      function dsa($name) { podman start $name; podman attach $name }
-      function dgi() { podman images }
-      function dga() { podman ps -a }
-      function dra() { podman rm $(podman ps -qa) }
-      function dxi($image) { podman run --rm -it $image bash }
-      function dxe($image) { podman run --rm -d --entrypoint '/bin/bash' $image -c 'sleep 1000000' }
-
       # nix
       function Get-NixGitHubToken {
-        # asks the git credential helper (KeePassXC) for the GitHub PAT
-        $out = "protocol=https`nhost=github.com`nusername=4c74356b41`n`n" | git credential fill
-        $line = $out | Where-Object { $_ -like 'password=*' }
-        if (-not $line) { throw 'No GitHub token from git credential helper (is KeePassXC unlocked?)' }
-        $line -replace '^password=', '''
+        # asks the git credential helper (KeePassXC) for the GitHub PAT, falling back to gh CLI
+        if (Test-Path "$HOME/.config/git-credential-keepassxc") {
+          $prevPrompt = $env:GIT_TERMINAL_PROMPT
+          $env:GIT_TERMINAL_PROMPT = "0"
+          try {
+            $out = "protocol=https`nhost=github.com`nusername=4c74356b41`n`n" | git credential fill 2>$null
+            $line = $out | Where-Object { $_ -like 'password=*' }
+            if ($line) { return ($line -replace '^password=', "") }
+          }
+          finally {
+            if ($null -eq $prevPrompt) { Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue }
+            else { $env:GIT_TERMINAL_PROMPT = $prevPrompt }
+          }
+        }
+        $ghToken = gh auth token 2>$null
+        if ($LASTEXITCODE -eq 0 -and $ghToken) { return $ghToken.Trim() }
+        throw 'No GitHub token from KeePassXC (unlock/configure git-credential-keepassxc) or gh CLI'
       }
       function Get-NixosRepoPath {
         if (Test-Path "$HOME/personal/nixos/flake.nix") { "$HOME/personal/nixos" }
         elseif (Test-Path "$HOME/nixos/flake.nix") { "$HOME/nixos" }
         else { throw "NixOS flake repo not found in $HOME/personal/nixos or $HOME/nixos" }
       }
+      function Invoke-NixGit {
+        $env:NIX_GH_TOKEN = Get-NixGitHubToken
+        Push-Location (Get-NixosRepoPath)
+        try {
+          git -c credential.helper= -c 'credential.helper=!f() { printf "username=4c74356b41\npassword=%s\n" "$NIX_GH_TOKEN"; }; f' @args
+        }
+        finally {
+          Pop-Location
+          Remove-Item Env:NIX_GH_TOKEN -ErrorAction SilentlyContinue
+        }
+      }
+      function nixpull { Invoke-NixGit pull --ff-only @args }
+      function nixpush { Invoke-NixGit push @args }
+      New-Alias -Name nxspull -Value nixpull
+      New-Alias -Name nxspush -Value nixpush
       # runs as user: only writes flake.lock in the repo, so no root needed
       function nxsflake {
         $env:NIX_CONFIG = "access-tokens = github.com=$(Get-NixGitHubToken)"
@@ -335,156 +323,13 @@
         finally { Pop-Location }
       }
 
-      # kubernetes
-      New-BashStyleAlias kk   'kubectl config @args'
-      New-BashStyleAlias kkg  'kubectl config get-contexts @args'
-      New-BashStyleAlias kks  'kubectl config set-context @args'
-      New-BashStyleAlias kku  'kubectl config use-context @args'
-      New-BashStyleAlias kd   'kubectl describe @args'
-      New-BashStyleAlias kdbg 'kubectl debug @args'
-      New-BashStyleAlias ka   'kubectl apply -f @args'
-      New-BashStyleAlias kr   'kubectl delete @args'
-      New-BashStyleAlias kra  'kubectl delete --all @args'
-      New-BashStyleAlias kl   'kubectl logs @args'
-      New-BashStyleAlias kf   'kubectl port-forward @args'
-      New-BashStyleAlias ke   'kubectl edit @args'
-      New-BashStyleAlias kc   'kubectl create @args'
-      New-BashStyleAlias ks   'kubectl scale @args'
-      New-BashStyleAlias kx   'kubectl exec @args'
-      New-BashStyleAlias kxi  'kubectl exec -it @args'
-      New-BashStyleAlias kt   'kubectl top @args'
-      New-BashStyleAlias kta  'kubectl top @args --all-namespaces'
-      New-BashStyleAlias kg   'kubectl get @args'
-      New-BashStyleAlias kgo  'kubectl get -o yaml @args'
-      New-BashStyleAlias kgj  'kubectl get -o json @args'
-      New-BashStyleAlias kga  'kubectl get --all-namespaces @args'
-      New-BashStyleAlias kgaj 'kubectl get --all-namespaces -o json @args'
-      New-BashStyleAlias kapi 'kubectl api-resources @args'
-      function kns {
-        Param(
-          [Parameter(Mandatory = $true)]
-          [ArgumentCompleter( { @( (kubectl get namespaces -o jsonpath='{.items[*].metadata.name}').Split() -like $args[2] + '*') } )]
-          [string]$namespace
-        )
-        kubectl config set-context (kubectl config current-context) --namespace $namespace
-      }
-
-      function kdn {
-        Param(
-          [Parameter(Mandatory = $true)]
-          [ArgumentCompleter( { @( (kubectl get node -oname).Split() -like $args[2] + '*') } )]
-          [string]$node,
-          [string]$image = "busybox"
-        )
-        kubectl debug -it $node --image=$image
-      }
-
-      function helm-me ($helmRelease) {
-        $namespace = kubectl config view --minify -o jsonpath='{..namespace}'
-        $resources = helm get manifest $helmRelease | k apply -f - --dry-run=client
-        $resources.foreach{
-          $res = $_.Split() | Select -First 1
-          kubectl label $res app.kubernetes.io/managed-by=Helm
-          kubectl annotate $res meta.helm.sh/release-name=$helmRelease
-          kubectl annotate $res meta.helm.sh/release-namespace=$namespace
-        }
-      }
-
-      function get-k8s-api-deprecation {
-        (kubectl get --raw /metrics | sls '^apiserver_requested_deprecated_apis')
-      }
-
-      function istio-debug-me {
-        param(
-          [Parameter(Mandatory=$false)]
-          [ArgumentCompleter( { @( "admin","alternate_protocols_cache","aws","assert","backtrace","cache_filter","client","config","connection","conn_handler","decompression","dns","dubbo","envoy_bug","ext_authz","rocketmq","file","filter","forward_proxy","grpc","happy_eyeballs","hc","health_checker","http","http2","hystrix","init","io","jwt","kafka","key_value_store","lua","main","matcher","misc","mongo","quic","quic_stream","pool","rbac","redis","router","runtime","stats","secret","tap","testing","thrift","tracing","upstream","udp","wasm" -like $args[2] + '*') } )]
-          [string]$logger
-        )
-        if ( [string]::IsNullOrEmpty($logger) ) {
-          $log = "level"
-        } else {
-          $log = $logger
-        }
-        $job = istio-gateway-pf-me
-        Invoke-RestMethod "http://localhost:15000/logging?$log=debug" -Method:Post
-        $job | Remove-Job -Force
-      }
-
-      function istio-gateway-me ([switch]$internal) {
-        $selector = "istio=ingressgateway"
-        if ($internal) { $selector = "istio=ingressgateway-internal" }
-        kubectl get pods --namespace istio-system --selector $selector -oname | Get-Random
-      }
-
-      function istio-gateway-pf-me {
-        Start-Job -ScriptBlock {
-          kubectl port-forward $args[0] --namespace istio-system 15000
-        } -ArgumentList $( istio-gateway-me )
-      }
-
-      function istio-gateway-config-me {
-        $job = istio-gateway-pf-me
-        $json = Invoke-WebRequest -UseBasicParsing http://localhost:15000/config_dump
-        $json.content | Set-Clipboard
-        $job | Remove-Job -Force
-      }
-
-      function istio-gateway-log-me {
-        kubectl logs $( istio-gateway-me ) -n istio-system -f --since=1s istio-proxy
-      }
-
-      function secret-me ( $secretName ) {
-        $secret = kubectl get secret -o json $secretName | ConvertFrom-Json
-        $secret.data.PSObject.Properties.foreach{
-            @{ $PSItem.Name = [System.Text.Encoding]::UTF8.GetString( [System.Convert]::FromBase64String( $PSItem.Value ) ) }
-        }
-      }
-
-      function suspend-me ( $targetName, $targetType ) {
-        $targetJson = kubectl get $targetType $targetName -o json | ConvertFrom-Json
-        $tempFile = New-TemporaryFile
-        "spec:
-          template:
-            spec:
-              containers:
-              - name: $($targetJson.spec.template.spec.containers[0].name)
-                command: ['sh','-c','sleep 10000s']" > $tempFile.FullName
-
-        kubectl patch $targetType $targetName -p ( Get-Content -Raw $tempFile.FullName )
-        Remove-Item $tempFile
-      }
-
-      # azure
-      function timestamp-me {
-        [CmdletBinding()]
-        Param(
-          [Parameter(Mandatory=$true)]
-          [string]$resourceId,
-          [Parameter(Mandatory=$false)]
-          [string]$apiVersion = "2022-09-01"
-        )
-
-        $arr = $resourceId -split '/'
-        $subscriptionId = $arr[2]
-        $resourceType = "{0}/{1}" -f $arr[6], $arr[7]
-        $resourceName = $arr[-1]
-
-        $Uri = "https://management.azure.com/subscriptions/{0}/resources?`$filter=name eq '{1}' and resourceType eq '{2}'&`$expand=createdTime&api-version={3}"
-        $response = Invoke-AzRest -Uri ( $uri -f $subscriptionId, $resourceName, $resourceType, $apiVersion )
-        $result = $response.Content | ConvertFrom-Json
-
-        if( -not $result.value.createdTime ) { Throw "No 'CreatedTime' property" }
-        $result.value.createdTime
-      }
-
-      # miscellaneous
+      # git & shell ergonomics
       Set-Location "~/_git"
       Import-Module posh-git
       $GitPromptSettings.DefaultPromptSuffix.Text = ""
       $GitPromptSettings.DefaultPromptBeforeSuffix.Text = ' [$(get-date -Format "hh:mm:ss dd-MM-yyyy")]`n'
       $GitPromptSettings.DefaultPromptPath.Text = '$( ( Get-PromptPath ) -replace "^~/_git","#" )'
       $GitPromptSettings.DefaultPromptAbbreviateGitDirectory = $true
-      $PSDefaultParameterValues["Out-Default:OutVariable"] = "lw"
       Set-PSReadLineOption -PredictionViewStyle ListView -PredictionSource History
       Set-PSReadLineKeyHandler -Chord Ctrl+LeftArrow  -Function BackwardWord
       Set-PSReadLineKeyHandler -Chord Ctrl+RightArrow -Function NextWord
@@ -495,20 +340,8 @@
       New-BashStyleAlias gpf 'git pull --ff-only @args'
       New-BashStyleAlias gfa 'git fetch --all --prune @args'
       New-BashStyleAlias gba 'git branch -a @args'
-      New-BashStyleAlias gb 'git branch @args'
-      function delete-gharuns ([string]$workflow) {
-        gh run list -w $workflow --json url -q '.[].url' --limit 250 | % {
-            gh run delete $($_.split('/') | Select-Object -Last 1)
-          }
-      }
-      ${lib.optionalString (!isMac) ''
+      New-BashStyleAlias gb  'git branch @args'
 
-        # Android development
-        $env:ANDROID_HOME = "$HOME/Android/Sdk"
-        $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-        $env:PATH += ":$env:ANDROID_HOME/platform-tools"
-        $env:PATH += ":$env:ANDROID_HOME/emulator"
-      ''}
       function base64-file-me ($b64, $filename = "b64.temp", $print = $true, $encode = $false) {
         if ($encode) {
           $fileBytes = [System.IO.File]::ReadAllBytes("$pwd/$filename")
