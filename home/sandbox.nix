@@ -93,6 +93,25 @@ let
         mkdir -p "$out/bin"
         rm -f "$out/bin/${binName}"
         ln -s "${wrapper}/bin/${binName}" "$out/bin/${binName}"
+        if [ -d "${pkg}/share/applications" ]; then
+          if [ -L "$out/share" ]; then
+            rm "$out/share"
+            mkdir -p "$out/share"
+            for d in "${pkg}/share/"*; do
+              [ "$(basename "$d")" = "applications" ] && continue
+              ln -s "$d" "$out/share/$(basename "$d")"
+            done
+          else
+            rm -rf "$out/share/applications"
+          fi
+          mkdir -p "$out/share/applications"
+          for f in "${pkg}/share/applications/"*.desktop; do
+            [ -e "$f" ] || continue
+            sed -e "s|${pkg}/bin/${binName}|$out/bin/${binName}|g" \
+                -e "s|^DBusActivatable=true$|DBusActivatable=false|" \
+                "$f" > "$out/share/applications/$(basename "$f")"
+          done
+        fi
       '';
     };
 in
@@ -118,9 +137,9 @@ in
         WEBKIT_DISABLE_DMABUF_RENDERER = "1";
       }
       // lib.optionalAttrs isMac {
-        # Force CPU/SHM rendering in WebKitGTK 2.54 on Aurora G18 / Mesa 27
-        # (QWaylandCompositor lacks EGL_WL_bind_wayland_display).
-        WEBKIT_DISABLE_COMPOSITING_MODE = "1";
+        # Force software GL (llvmpipe) + CPU Skia in WebKitGTK on Aurora G18 / Mesa 27
+        # instead of disabling compositing mode (which causes black tile artifacts).
+        LIBGL_ALWAYS_SOFTWARE = "1";
         WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1";
       };
     })

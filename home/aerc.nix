@@ -584,4 +584,41 @@ in
         ]
         upstreamBinds;
   };
+
+  xdg.configFile."aerc/aerc.conf" = {
+    force = true;
+    text =
+      let
+        upstreamConf = builtins.readFile "${pkgs.aerc}/share/aerc/aerc.conf";
+      in
+      builtins.replaceStrings
+        [ "[ui]\n" ]
+        [
+          ''
+            [ui]
+            styleset-name=sharp
+            message-list-split=horizontal 12
+          ''
+        ]
+        upstreamConf;
+  };
+
+  xdg.configFile."aerc/stylesets/sharp" = {
+    force = true;
+    text = ''
+      # High-contrast unread vs read styling
+      msglist_unread.fg=#ffeb3b
+      msglist_unread.bold=true
+      msglist_unread.selected.fg=#000000
+      msglist_unread.selected.bg=#ffeb3b
+      msglist_unread.selected.bold=true
+
+      msglist_read.fg=#888888
+      msglist_read.selected.fg=#ffffff
+      msglist_read.selected.bg=#444444
+
+      dirlist_unread.fg=#ffeb3b
+      dirlist_unread.bold=true
+    '';
+  };
 }
