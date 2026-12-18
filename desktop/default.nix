@@ -97,7 +97,6 @@ in
   home-manager.users.sway = {
     imports = [ ../home/openclaw.nix ];
     home.packages = with pkgs; [
-      ksnip
       android-tools
       jdk17
     ];

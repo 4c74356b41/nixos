@@ -285,7 +285,8 @@ in
 
       floating.criteria = [
         { app_id = "com.github.hluk.copyq"; }
-      ];
+      ]
+      ++ lib.optional isMac { app_id = ".*hyprpolkitagent"; };
 
       bindkeysToCode = true;
       keybindings = {

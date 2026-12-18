@@ -1,5 +1,6 @@
 {
   config,
+  isMac,
   lib,
   pkgs,
   ...
@@ -41,6 +42,7 @@ in
           AutoLockTimeout = 15;
 
           EnableCopyOnDoubleClick = true;
+          QuickUnlock = isMac;
         };
         FdoSecrets.enabled = true;
       };

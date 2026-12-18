@@ -9,6 +9,7 @@
     ./home/aerc.nix
     ./home/dotfiles.nix
     ./home/programs.nix
+    ./home/sandbox.nix
     ./home/sway.nix
     ./home/waybar.nix
   ];

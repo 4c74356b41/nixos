@@ -1,5 +1,6 @@
 {
   config,
+  isMac,
   lib,
   pkgs,
   ...
@@ -35,6 +36,7 @@ let
 
         wayland_sock="$rt/''${WAYLAND_DISPLAY:-wayland-1}"
         pw_sock="$rt/pipewire-0"
+        pulse_sock="$rt/pulse/native"
 
         bwrap_args=(
           --unshare-all
@@ -46,11 +48,13 @@ let
           --proc /proc
           --dev /dev
           --dev-bind /dev/dri /dev/dri
+          --ro-bind-try /sys/class/drm /sys/class/drm
           --ro-bind /sys/dev/char /sys/dev/char
           --ro-bind /sys/devices /sys/devices
           --tmpfs /tmp
           --tmpfs /run
           --ro-bind-try /run/opengl-driver /run/opengl-driver
+          ${lib.optionalString shareNet "--ro-bind-try /run/systemd/resolve /run/systemd/resolve"}
           --dir "$rt"
           --chmod 0700 "$rt"
           --bind "$state_home" "${config.home.homeDirectory}"
@@ -64,6 +68,7 @@ let
 
         [ -S "$wayland_sock" ] && bwrap_args+=(--bind "$wayland_sock" "$wayland_sock")
         [ -S "$pw_sock" ] && bwrap_args+=(--ro-bind "$pw_sock" "$pw_sock")
+        [ -S "$pulse_sock" ] && bwrap_args+=(--dir "$rt/pulse" --ro-bind "$pulse_sock" "$pulse_sock")
 
         exec ${bwrap} "''${bwrap_args[@]}" -- ${realBin} ${argStr} "$@"
       '';
@@ -82,13 +87,27 @@ in
   home.packages = [
     pkgs.bubblewrap
     (mkBwrapApp {
+      name = "ksnip";
+      pkg = pkgs.ksnip;
+      shareNet = false;
+    })
+  ]
+  ++ lib.optionals isMac [
+    (mkBwrapApp {
       name = "telegram";
       pkg = pkgs.telegram-desktop;
       binName = "Telegram";
       extraEnv = {
-        # Avoid WebKitGTK DMABUF black screen in Mini Apps embedded via
-        # Telegram's in-process QWaylandCompositor.
+        # Telegram is already confined by our outer bwrap; disable WebKitGTK's
+        # nested bwrap so WebKitWebProcess/WebKitNetworkProcess don't fail
+        # re-mounting /etc/resolv.conf or /sys inside the outer sandbox.
+        WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS = "1";
+        # Force CPU/SHM rendering in WebKitGTK 2.54 so Mini Apps render cleanly
+        # inside Telegram's in-process QWaylandCompositor (which lacks
+        # EGL_WL_bind_wayland_display on Mesa 27 / Aurora G18).
         WEBKIT_DISABLE_DMABUF_RENDERER = "1";
+        WEBKIT_DISABLE_COMPOSITING_MODE = "1";
+        WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1";
       };
     })
     (mkBwrapApp {
@@ -110,11 +129,6 @@ in
         "--ozone-platform=wayland"
         "--enable-features=WaylandWindowDecorations"
       ];
-    })
-    (mkBwrapApp {
-      name = "ksnip";
-      pkg = pkgs.ksnip;
-      shareNet = false;
     })
   ];
 }

@@ -383,8 +383,12 @@
     };
   };
 
+  # Expose org.keepassxc.KeePassXC.policy in /run/current-system/sw/share/polkit-1/actions
+  # so polkitd authorizes KeePassXC Quick Unlock (Touch ID via pam_fprintd).
+  environment.systemPackages = [ pkgs.keepassxc ];
+
   home-manager.users.sway = {
-    imports = [ ../home/sandbox.nix ];
+    services.hyprpolkitagent.enable = true;
     home.packages = [ pkgs.brightnessctl ];
   };
 }
