@@ -277,14 +277,8 @@
       od/
     '';
 
-    ".config/powershell/powershell.config.json".text = ''
-      {
-        "LogLevel": "error"
-      }
-    '';
-
     ".config/powershell/Microsoft.PowerShell_profile.ps1".text = ''
-      if ( (Get-Module -ListAvailable -Name "posh-git", "az", "microsoft.graph" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name -Unique | Measure-Object).Count -lt 3 ) {
+      if ((@(Get-ChildItem "$HOME/.local/share/powershell/Modules" -Directory -ErrorAction SilentlyContinue | Where-Object Name -in "posh-git", "az", "microsoft.graph")).Count -lt 3) {
         Register-PSRepository -Default -ErrorAction SilentlyContinue
         Set-PSRepository -Name "PSGallery" -InstallationPolicy Trusted -ErrorAction SilentlyContinue
         "posh-git","az","microsoft.graph" | ForEach-Object { Install-Module $_ -Force }
@@ -530,7 +524,7 @@
       }
     '';
 
-    ".config/google-chrome/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json".text = ''
+    ".config/net.imput.helium/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json".text = ''
       {
         "allowed_origins": [
             "chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/",

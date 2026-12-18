@@ -168,6 +168,8 @@
     }
     // lib.optionalAttrs isMac {
       battery = {
+        bat = "macsmc-battery";
+        adapter = "macsmc-ac";
         interval = 30;
         format-charging = "▲▲ {capacity}%";
         format-discharging = "{capacity}% ▼▼";

@@ -235,6 +235,8 @@ let
                 return ("locked", [])
             accounts.sort(key=lambda a: a["title"].lower())
             return ("ok", accounts)
+        except Exception:
+            return ("unavailable", [])
         finally:
             conn.close()
 
@@ -559,7 +561,6 @@ in
   systemd.user.services.mail-sync = {
     Unit = {
       Description = "Sync mail via mbsync using KeePassXC FdoSecrets";
-      After = [ "network-online.target" ];
     };
     Service = {
       Type = "oneshot";

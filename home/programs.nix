@@ -29,7 +29,7 @@ in
 
           UseCustomBrowser = true;
           CustomBrowserType = 1;
-          CustomBrowserLocation = "${config.home.homeDirectory}/.config/google-chrome/NativeMessagingHosts";
+          CustomBrowserLocation = "${config.home.homeDirectory}/.config/net.imput.helium/NativeMessagingHosts";
         };
         GUI = {
           AdvancedSettings = true;
@@ -44,7 +44,7 @@ in
           EnableCopyOnDoubleClick = true;
           QuickUnlock = isMac;
         };
-        FdoSecrets.enabled = true;
+        FdoSecrets.Enabled = true;
         SSHAgent.Enabled = true;
       };
     };

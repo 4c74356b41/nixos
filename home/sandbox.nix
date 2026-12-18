@@ -19,6 +19,7 @@ let
       extraEnv ? { },
       shareNet ? true,
       allowDownloads ? true,
+      allowVideoAccel ? false,
     }:
     let
       realBin = "${pkg}/bin/${binName}";
@@ -69,6 +70,18 @@ let
         [ -S "$wayland_sock" ] && bwrap_args+=(--bind "$wayland_sock" "$wayland_sock")
         [ -S "$pw_sock" ] && bwrap_args+=(--ro-bind "$pw_sock" "$pw_sock")
         [ -S "$pulse_sock" ] && bwrap_args+=(--dir "$rt/pulse" --ro-bind "$pulse_sock" "$pulse_sock")
+        ${lib.optionalString allowVideoAccel ''
+          for v in /sys/class/video4linux/video*; do
+            [ -r "$v/name" ] && [ "$(<"$v/name")" = "avd" ] || continue
+            dev="/dev/''${v##*/}"
+            [ -c "$dev" ] && bwrap_args+=(--dev-bind "$dev" "$dev")
+          done
+          for m in /sys/bus/media/devices/media*; do
+            [ -r "$m/model" ] && [ "$(<"$m/model")" = "avd" ] || continue
+            dev="/dev/''${m##*/}"
+            [ -c "$dev" ] && bwrap_args+=(--dev-bind "$dev" "$dev")
+          done
+        ''}
 
         exec ${bwrap} "''${bwrap_args[@]}" -- ${realBin} ${argStr} "$@"
       '';
@@ -126,17 +139,10 @@ in
     (mkBwrapApp {
       name = "chromium";
       pkg = pkgs.chromium;
+      allowVideoAccel = isMac;
       extraArgs = [
         "--ozone-platform=wayland"
-        "--enable-features=${
-          lib.concatStringsSep "," (
-            lib.optionals (!isMac) [
-              "VaapiVideoDecodeLinuxGL"
-              "VaapiVideoDecoder"
-            ]
-            ++ [ "WaylandWindowDecorations" ]
-          )
-        }"
+        "--enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations"
       ];
     })
   ];

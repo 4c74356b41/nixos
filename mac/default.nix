@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -50,6 +51,33 @@
     # Flatpak is disabled on mac in favor of bwrap-sandboxed native apps.
     flatpak.enable = false;
   };
+
+  fileSystems."/boot/efi".options = [
+    "fmask=0077"
+    "dmask=0077"
+  ];
+
+  # Re-arm Touch ID after a password unlock on hyprlock following biometric
+  # lockout (mirrors aurora's sep.nix rule for sudo/polkit-1/login).
+  security.pam.services.hyprlock.rules.auth =
+    let
+      inherit (config.security.pam.services.hyprlock.rules.auth) unix;
+    in
+    {
+      unix.control = lib.mkForce "[success=ok new_authtok_reqd=ok default=2]";
+      aurora-touchid-rearm = {
+        inherit (unix) enable;
+        order = unix.order + 1;
+        control = "optional";
+        modulePath = "${pkgs.aurora-touchid-rearm}/lib/security/pam_aurora_touchid.so";
+      };
+      aurora-touchid-rearm-done = {
+        inherit (unix) enable;
+        order = unix.order + 2;
+        control = "sufficient";
+        modulePath = "${pkgs.pam}/lib/security/pam_permit.so";
+      };
+    };
 
   boot = {
     # Suppress kernel errors/warnings from bleeding onto the tuigreet TTY console
@@ -125,90 +153,6 @@
 
     services = {
       aurora-m5-sleep-policy.enable = false;
-
-      # Workaround for aurora-silicon/linux#4616 until PR #4624 lands:
-      # trigger N1 (apple_centauri) firmware boot via debugfs (1 -> 2 -> 3)
-      # before NetworkManager and bluetooth.service start.
-      # Safe no-op once the kernel boots the radio automatically.
-      aurora-centauri-boot = {
-        description = "Boot Apple Centauri (N1) Wi-Fi/Bluetooth firmware";
-        wantedBy = [ "multi-user.target" ];
-        after = [
-          "sys-kernel-debug.mount"
-          "systemd-modules-load.service"
-          "aurora-vendor-firmware.service"
-        ];
-        before = [
-          "NetworkManager.service"
-          "bluetooth.service"
-        ];
-        wants = [ "sys-kernel-debug.mount" ];
-        path = [
-          pkgs.kmod
-          pkgs.coreutils
-          pkgs.util-linux
-        ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = ''
-          set -eu
-          modprobe apple_centauri || true
-          mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
-
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            for d in /sys/kernel/debug/apple_centauri/*; do
-              [ -r "$d/status" ] && [ -w "$d/rom_boot" ] && break 2
-            done
-            sleep 1
-          done
-
-          booted=0
-          for d in /sys/kernel/debug/apple_centauri/*; do
-            [ -r "$d/status" ] && [ -w "$d/rom_boot" ] || continue
-            state="$(cat "$d/status")"
-            printf 'aurora-centauri-boot: %s: %s\n' "$d" "$(printf '%s' "$state" | tr '\n' ' ')"
-            # Only primary PCI function (106b:1900, 0000:01:00.0) supports rom_boot;
-            # secondary function (106b:1902, 0000:01:00.1) stays firmware_boot=not-started
-            # and returns -ENODEV if written to.
-            case "$state" in
-              *device=1900*) ;;
-              *)
-                printf 'aurora-centauri-boot: skipping non-primary function %s\n' "$d"
-                continue
-                ;;
-            esac
-            case "$state" in
-              *firmware_boot=not-started*)
-                printf 'aurora-centauri-boot: triggering rom_boot 1 -> 2 -> 3 on %s\n' "$d"
-                printf '1\n' > "$d/rom_boot"
-                printf '2\n' > "$d/rom_boot"
-                printf '3\n' > "$d/rom_boot"
-                booted=1
-                printf 'aurora-centauri-boot: post-boot %s: %s\n' "$d" "$(cat "$d/status" | tr '\n' ' ')"
-                ;;
-              *)
-                printf 'aurora-centauri-boot: %s already booted, skipping\n' "$d"
-                ;;
-            esac
-          done
-
-          # Wait briefly for Wi-Fi and Bluetooth sysfs nodes to enumerate so
-          # NetworkManager and bluetooth.service (ConditionPathIsDirectory=/sys/class/bluetooth)
-          # see the hardware immediately on boot.
-          if [ "$booted" -eq 1 ]; then
-            for _ in $(seq 1 20); do
-              has_wifi=0
-              has_bt=0
-              for _w in /sys/class/net/wl*; do [ -e "$_w" ] && has_wifi=1 && break; done
-              for _b in /sys/class/bluetooth/hci*; do [ -e "$_b" ] && has_bt=1 && break; done
-              [ "$has_wifi" -eq 1 ] && [ "$has_bt" -eq 1 ] && break
-              sleep 0.5
-            done
-          fi
-        '';
-      };
 
       # Rebind the Touch ID / power button click (KEY_POWER on macsmc-input) to
       # KEY_DELETE without grabbing the device so logind and fprintd keep direct
@@ -353,7 +297,7 @@
   environment.systemPackages = [ pkgs.keepassxc ];
 
   home-manager.users.sway = {
-    services.hyprpolkitagent.enable = true;
+    services.polkit-gnome.enable = true;
     home.packages = [ pkgs.brightnessctl ];
   };
 }

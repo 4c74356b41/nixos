@@ -1,7 +1,6 @@
 {
   config,
   inputs,
-  isMac,
   lib,
   pkgs,
   ...
@@ -30,18 +29,53 @@
     };
   };
 
-  nixpkgs.config.allowUnfree = true;
+  nixpkgs = {
+    config.allowUnfree = true;
+    overlays = [
+      (_: prev: {
+        # PowerShell on Linux reads syslog LogLevel/ScriptBlockLogging only from
+        # $PSHOME/powershell.config.json, ignoring ~/.config/powershell/.
+        powershell = prev.powershell.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            cat > "$out/share/powershell/powershell.config.json" <<'EOF'
+            {
+              "LogLevel": "error",
+              "PowerShellPolicies": {
+                "ScriptBlockLogging": {
+                  "EnableScriptBlockLogging": false
+                }
+              }
+            }
+            EOF
+          '';
+        });
+      })
+    ];
+  };
 
   networking = {
     enableIPv6 = false;
     networkmanager = {
       enable = true;
       dns = "systemd-resolved";
+      dispatcherScripts = lib.optional (!config.networking.enableIPv6) {
+        type = "basic";
+        source = pkgs.writeShellScript "nm-disable-ipv6" ''
+          iface="''${1:-}"
+          action="''${2:-}"
+          [ "$action" = "up" ] && [ -n "''${CONNECTION_UUID:-}" ] && [ "$iface" != "lo" ] || exit 0
+          nmcli="${lib.getExe' config.networking.networkmanager.package "nmcli"}"
+          method="$("$nmcli" -g ipv6.method connection show "$CONNECTION_UUID" 2>/dev/null || true)"
+          if [ "$method" != "disabled" ] && [ "$method" != "ignore" ]; then
+            "$nmcli" connection modify "$CONNECTION_UUID" ipv6.method disabled
+            "$nmcli" device reapply "$iface" 2>/dev/null || true
+          fi
+        '';
+      };
     };
-    firewall.extraCommands = ''
-      iptables -A nixos-fw -p tcp --dport 22 -s 192.168.0.0/16 -j nixos-fw-accept
-      iptables -A nixos-fw -p tcp --dport 22 -s 10.0.0.0/8 -j nixos-fw-accept
-      iptables -A nixos-fw -p tcp --dport 22 -s 172.16.0.0/12 -j nixos-fw-accept
+    nftables.enable = true;
+    firewall.extraInputRules = ''
+      ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } tcp dport 22 accept
     '';
   };
 
@@ -107,15 +141,7 @@
         "--new-window"
         "--start-maximized"
         "--ozone-platform=wayland"
-        "--enable-features=${
-          lib.concatStringsSep "," (
-            lib.optionals (!isMac) [
-              "VaapiVideoDecodeLinuxGL"
-              "VaapiVideoDecoder"
-            ]
-            ++ [ "WaylandWindowDecorations" ]
-          )
-        }"
+        "--enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations"
       ];
     };
   };
@@ -185,6 +211,31 @@
         TTYReset = true;
         TTYVHangup = true;
         TTYVTDisallocate = true;
+      };
+
+      networkmanager-disable-ipv6 = lib.mkIf (!config.networking.enableIPv6) {
+        description = "Disable IPv6 on saved NetworkManager profiles";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "NetworkManager.service" ];
+        requires = [ "NetworkManager.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          nmcli="${lib.getExe' config.networking.networkmanager.package "nmcli"}"
+          "$nmcli" -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
+            [ -z "$uuid" ] || [ "$type" = "loopback" ] && continue
+            method="$("$nmcli" -g ipv6.method connection show "$uuid" 2>/dev/null || true)"
+            if [ "$method" != "disabled" ] && [ "$method" != "ignore" ]; then
+              "$nmcli" connection modify "$uuid" ipv6.method disabled
+            fi
+          done
+          "$nmcli" -t -f DEVICE,STATE device status | while IFS=: read -r dev state; do
+            [ -z "$dev" ] || [ "$dev" = "lo" ] || [ "$state" != "connected" ] && continue
+            "$nmcli" device reapply "$dev" 2>/dev/null || true
+          done
+        '';
       };
 
       # Before greetd / user sessions stop during shutdown (including lid-close
