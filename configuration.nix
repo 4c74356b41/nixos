@@ -33,6 +33,7 @@
   nixpkgs.config.allowUnfree = true;
 
   networking = {
+    enableIPv6 = false;
     networkmanager = {
       enable = true;
       dns = "systemd-resolved";
