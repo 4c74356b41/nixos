@@ -260,11 +260,7 @@ in
       input = {
         "type:keyboard" = {
           xkb_layout = "us,ru";
-          xkb_options =
-            if isMac then
-              "grp:win_space_toggle,caps:hyper"
-            else
-              "grp:win_space_toggle,caps:hyper,lv3:menu_switch";
+          xkb_options = "grp:win_space_toggle,caps:hyper,lv3:menu_switch";
         };
         "type:pointer" = {
           left_handed = "enabled";
@@ -395,20 +391,18 @@ in
         Insert = 11;
         Delete = 12;
       }
-      // lib.optionalAttrs (!isMac) (
-        {
-          "${mod}+space" = "focus mode_toggle";
-        }
-        # Menu (lv3 -> Mod5) + nav: backup workspace bindings
-        // mkWorkspaceBinds "Mod5" {
-          Prior = 1;
-          Home = 2;
-          Insert = 3;
-          Next = 7;
-          End = 8;
-          Delete = 9;
-        }
-      )
+      # Menu (lv3 -> Mod5) + nav: backup workspace bindings
+      // mkWorkspaceBinds "Mod5" {
+        Prior = 1;
+        Home = 2;
+        Insert = 3;
+        Next = 7;
+        End = 8;
+        Delete = 9;
+      }
+      // lib.optionalAttrs (!isMac) {
+        "${mod}+space" = "focus mode_toggle";
+      }
       // lib.optionalAttrs isMac (
         {
           # Keep Mod4+Space free for XKB US/RU layout toggle (grp:win_space_toggle).
