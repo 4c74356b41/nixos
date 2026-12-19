@@ -243,19 +243,24 @@ in
 
       bars = [ ];
 
-      startup = map (cmd: { command = cmd; }) [
-        "foot"
-        "foot"
-        "code"
-        "Telegram"
-        "zapzap"
-        "chromium"
-        "keepassxc"
-        "foot --app-id=aerc -T aerc aerc"
-        "ksnip"
-        "helium"
-        "copyq --start-server"
-      ];
+      startup =
+        map (cmd: { command = cmd; }) [
+          "foot"
+          "foot"
+          "code"
+          "Telegram"
+          "zapzap"
+          "chromium"
+          "keepassxc"
+          "foot --app-id=aerc -T aerc aerc"
+          "ksnip"
+          "helium"
+          "copyq --start-server"
+        ]
+        ++ lib.optional isMac {
+          command = "kanshictl reload || true";
+          always = true;
+        };
 
       input = {
         "type:keyboard" = {
@@ -280,18 +285,38 @@ in
 
       workspaceOutputAssign =
         if isMac then
+          # Triple-monitor priorities (ViewSonic right = foot 1 + VS Code 7,
+          # AOC left = browsers 8-12, eDP-1 = 2-6); falls back cleanly in dual/single.
           (assignWorkspaces [
+            viewsonicDesc
             "eDP-1"
             "DP-1"
             "DP-2"
             "HDMI-A-1"
-          ] (lib.range 1 6))
+          ] [ 1 ])
           ++ (assignWorkspaces [
+            "eDP-1"
+            viewsonicDesc
+            aocDesc
+            "DP-1"
+            "DP-2"
+            "HDMI-A-1"
+          ] (lib.range 2 6))
+          ++ (assignWorkspaces [
+            viewsonicDesc
+            aocDesc
             "DP-1"
             "DP-2"
             "HDMI-A-1"
             "eDP-1"
-          ] (lib.range 7 12))
+          ] [ 7 ])
+          ++ (assignWorkspaces [
+            aocDesc
+            "DP-1"
+            "DP-2"
+            "HDMI-A-1"
+            "eDP-1"
+          ] (lib.range 8 12))
         else
           (assignWorkspaces "DP-7" (lib.range 1 6)) # Win + nav (Right)
           ++ (assignWorkspaces "HDMI-A-1" (lib.range 7 12)); # Caps + nav (Left)
