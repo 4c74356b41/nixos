@@ -103,8 +103,9 @@
     #   hold Fn for media/brightness keys.
     # - swap_fn_leftctrl=1 & swap_opt_cmd=1: bottom-left row becomes
     #   [Ctrl] [Fn] [Win/Mod4] [Alt/Mod1] [Space] (standard PC laptop order).
+    # - iso_layout=1: swap <> (next to 1) and `~ (next to Z) so `~ is next to 1.
     extraModprobeConfig = ''
-      options hid_apple fnmode=2 swap_fn_leftctrl=1 swap_opt_cmd=1 iso_layout=0
+      options hid_apple fnmode=2 swap_fn_leftctrl=1 swap_opt_cmd=1 iso_layout=1
     '';
   };
 
@@ -295,6 +296,17 @@
 
   home-manager.users.sway = {
     services.polkit-gnome.enable = true;
-    home.packages = [ pkgs.brightnessctl ];
+    home = {
+      packages = [ pkgs.brightnessctl ];
+      pointerCursor = {
+        enable = true;
+        package = pkgs.adwaita-icon-theme;
+        name = "Adwaita";
+        size = 24;
+        sway.enable = true;
+        gtk.enable = true;
+        x11.enable = true;
+      };
+    };
   };
 }

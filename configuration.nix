@@ -131,7 +131,6 @@
         ];
         "ExtensionInstallForcelist" = [
           "oboonakemofpalcgghocfoadofidjkkk" # keepassxc
-          "ponfpcnoihfmfllpaingbgckeeldkhle" # enhancer for youtube
           "dbepggeogbaibhgnhhndojpepiihcmeb" # vimium
           "fcoeoabgfenejglbffodgkkbkcdhcgfn" # claude
           "acmacodkjbdgmoleebolmdjonilkdbch" # rabby wallet
