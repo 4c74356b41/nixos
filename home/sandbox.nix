@@ -123,25 +123,11 @@ in
       pkg = pkgs.ksnip;
       shareNet = false;
     })
+    # TODO (2027-03): re-test Telegram Mini Apps on mac once newer Aurora/Mesa/WebKitGTK land.
     (mkBwrapApp {
       name = "telegram";
       pkg = pkgs.telegram-desktop;
       binName = "Telegram";
-      extraEnv = {
-        # Telegram is already confined by our outer bwrap; disable WebKitGTK's
-        # nested bwrap so WebKitWebProcess/WebKitNetworkProcess don't fail
-        # re-mounting /etc/resolv.conf or /sys inside the outer sandbox.
-        WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS = "1";
-        # Avoid WebKitGTK DMABUF black screen in Mini Apps embedded via
-        # Telegram's in-process QWaylandCompositor.
-        WEBKIT_DISABLE_DMABUF_RENDERER = "1";
-      }
-      // lib.optionalAttrs isMac {
-        # Force software GL (llvmpipe) + CPU Skia in WebKitGTK on Aurora G18 / Mesa 27
-        # instead of disabling compositing mode (which causes black tile artifacts).
-        LIBGL_ALWAYS_SOFTWARE = "1";
-        WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1";
-      };
     })
     (mkBwrapApp {
       name = "zapzap";

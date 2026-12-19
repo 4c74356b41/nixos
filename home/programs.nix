@@ -62,6 +62,7 @@ in
     };
     vscode = {
       enable = true;
+      mutableExtensionsDir = false;
       package = pkgs.vscode.overrideAttrs (old: {
         # The bundled Copilot runtime loads OpenSSL dynamically for TLS.
         appendRunpaths = (old.appendRunpaths or [ ]) ++ [ (lib.makeLibraryPath [ pkgs.openssl ]) ];
