@@ -66,6 +66,7 @@
         yq
 
         inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
+        inputs.omp.packages.${pkgs.stdenv.hostPlatform.system}.omp
       ]
       ++ (with pkgsUnstable; [
         ollama

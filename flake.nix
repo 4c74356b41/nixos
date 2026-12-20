@@ -22,6 +22,8 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    omp.url = "github:can1357/oh-my-pi";
+
     # Apple Silicon (mac host). Not following our nixpkgs on purpose: Aurora's
     # binary cache only covers its own pinned nixpkgs, otherwise the kernel
     # and Mesa build locally.
