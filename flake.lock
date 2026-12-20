@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797491544,
-        "narHash": "sha256-QP12yxPHYexy47+3CpQSs+HRuBQiqkFqMbw8vVJO2Bw=",
+        "lastModified": 1797664287,
+        "narHash": "sha256-I0RDYw+I8XdbOle4DrWOYZtnlDM3WGEDyEwl2FwGmtA=",
         "owner": "jacopone",
         "repo": "antigravity-nix",
-        "rev": "3da45c6a2dbbab5732aa6fea2084fbffc843f4bf",
+        "rev": "687e190d8b35eeba4511aaffce75265866d09241",
         "type": "github"
       },
       "original": {
@@ -60,7 +60,7 @@
       },
       "original": {
         "owner": "aurora-silicon",
-        "ref": "main",
+        "ref": "channel-testing",
         "repo": "nixos-aurora",
         "type": "github"
       }

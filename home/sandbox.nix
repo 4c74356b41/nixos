@@ -19,6 +19,9 @@ let
       extraEnv ? { },
       shareNet ? true,
       allowDownloads ? true,
+      downloadsDir ? "${config.home.homeDirectory}/downloads",
+      downloadsTarget ? downloadsDir,
+      maskPaths ? [ ],
       allowVideoAccel ? false,
     }:
     let
@@ -33,7 +36,7 @@ let
         rt="''${XDG_RUNTIME_DIR:-/run/user/$uid}"
         state_home="${config.home.homeDirectory}/.local/state/sandbox/${name}"
         ${mkdir} -p "$state_home"
-        ${lib.optionalString allowDownloads ''${mkdir} -p "${config.home.homeDirectory}/downloads"''}
+        ${lib.optionalString allowDownloads ''${mkdir} -p ${lib.escapeShellArg downloadsDir}''}
 
         wayland_sock="$rt/''${WAYLAND_DISPLAY:-wayland-1}"
         pw_sock="$rt/pipewire-0"
@@ -59,7 +62,7 @@ let
           --dir "$rt"
           --chmod 0700 "$rt"
           --bind "$state_home" "${config.home.homeDirectory}"
-          ${lib.optionalString allowDownloads ''--bind "${config.home.homeDirectory}/downloads" "${config.home.homeDirectory}/downloads"''}
+          ${lib.optionalString allowDownloads ''--bind ${lib.escapeShellArg downloadsDir} ${lib.escapeShellArg downloadsTarget}''}
           --setenv HOME "${config.home.homeDirectory}"
           --setenv XDG_RUNTIME_DIR "$rt"
           --unsetenv DBUS_SESSION_BUS_ADDRESS
@@ -70,6 +73,9 @@ let
         [ -S "$wayland_sock" ] && bwrap_args+=(--bind "$wayland_sock" "$wayland_sock")
         [ -S "$pw_sock" ] && bwrap_args+=(--ro-bind "$pw_sock" "$pw_sock")
         [ -S "$pulse_sock" ] && bwrap_args+=(--dir "$rt/pulse" --ro-bind "$pulse_sock" "$pulse_sock")
+        ${lib.concatMapStringsSep "\n        " (
+          p: ''[ -d ${lib.escapeShellArg p} ] && bwrap_args+=(--tmpfs ${lib.escapeShellArg p})''
+        ) maskPaths}
         ${lib.optionalString allowVideoAccel ''
           for v in /sys/class/video4linux/video*; do
             [ -r "$v/name" ] && [ "$(<"$v/name")" = "avd" ] || continue
@@ -128,10 +134,14 @@ in
       name = "telegram";
       pkg = pkgs.telegram-desktop;
       binName = "Telegram";
+      downloadsDir = "${config.home.homeDirectory}/downloads/tg";
+      downloadsTarget = "${config.home.homeDirectory}/Downloads";
     })
     (mkBwrapApp {
       name = "zapzap";
       pkg = pkgs.zapzap;
+      downloadsDir = "${config.home.homeDirectory}/downloads/zz";
+      downloadsTarget = "${config.home.homeDirectory}/Downloads";
       extraEnv = lib.optionalAttrs isMac {
         # Workaround for Aurora G18 GPU EIO fault in QtWebEngine: Chromium
         # disables GPU compositing, and Qt Quick's RHI scene graph (used by
@@ -145,6 +155,9 @@ in
       name = "chromium";
       pkg = pkgs.chromium;
       allowVideoAccel = isMac;
+      # helium-flake writes policies to both /etc/helium/policies and
+      # /etc/chromium/policies; mask the latter so Chromium stays clean.
+      maskPaths = [ "/etc/chromium/policies" ];
       extraArgs = [
         "--ozone-platform=wayland"
         "--enable-features=VaapiVideoDecodeLinuxGL,VaapiVideoDecoder,WaylandWindowDecorations"

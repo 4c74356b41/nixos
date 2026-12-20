@@ -180,38 +180,6 @@ let
 in
 {
   home.file = {
-    ".config/networkmanager-dmenu/config.ini".text = ''
-      [dmenu]
-      dmenu_command = rofi
-      active_chars = ==
-      highlight = True
-      highlight_fg =
-      highlight_bg =
-      highlight_bold = True
-      compact = False
-      pinentry =
-      wifi_icons = 󰤯󰤟󰤢󰤥󰤨
-      format = {name:<{max_len_name}s}  {sec:<{max_len_sec}s} {icon:>4}
-      list_saved = False
-      prompt = Networks
-
-      [dmenu_passphrase]
-      obscure = False
-      obscure_color = #222222
-
-      [pinentry]
-      description = Get network password
-      prompt = Password:
-
-      [editor]
-      terminal = foot
-      gui_if_available = True
-      gui = nm-connection-editor
-
-      [nmdm]
-      rescan_delay = 5
-    '';
-
     ".config/onedrive/config".text = ''
       sync_dir = "/home/sway/dl"
       skip_dir = "tb"
@@ -383,6 +351,8 @@ in
   systemd.user.tmpfiles.rules = [
     "d %h/_git 0755 - - -"
     "d %h/downloads 0755 - - -"
+    "d %h/downloads/tg 0755 - - -"
+    "d %h/downloads/zz 0755 - - -"
     "d %h/dl 0755 - - -"
   ];
 }

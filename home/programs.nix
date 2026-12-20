@@ -15,6 +15,33 @@ let
   };
 in
 {
+  # Hide noisy helper/CLI .desktop entries from fuzzel while keeping binaries
+  # and MIME handlers intact.
+  xdg.dataFile =
+    (lib.genAttrs
+      [
+        "applications/btop.desktop"
+        "applications/com.github.hluk.copyq.desktop"
+        "applications/foot-server.desktop"
+        "applications/footclient.desktop"
+        "applications/thunar-bulk-rename.desktop"
+        "applications/thunar-settings.desktop"
+      ]
+      (_: {
+        text = ''
+          [Desktop Entry]
+          Type=Application
+          Name=Hidden
+          NoDisplay=true
+        '';
+      })
+    )
+    // {
+      "applications/org.gnome.FileRoller.desktop".text =
+        builtins.readFile "${pkgs.file-roller}/share/applications/org.gnome.FileRoller.desktop"
+        + "\nNoDisplay=true\n";
+    };
+
   home.file.".vscode/argv.json" = {
     force = true;
     text = builtins.toJSON {
@@ -28,6 +55,43 @@ in
     foot = {
       enable = true;
       settings.main.shell = pwsh;
+    };
+    fuzzel = {
+      enable = true;
+      settings = {
+        main = {
+          font = "JetBrainsMono Nerd Font:size=11";
+          terminal = lib.getExe pkgs.foot;
+          dpi-aware = "yes";
+          lines = 10;
+          width = 36;
+          horizontal-pad = 14;
+          vertical-pad = 10;
+          inner-pad = 6;
+        };
+        border = {
+          width = 1;
+          radius = 8;
+        };
+        colors = {
+          background = "181825e6";
+          text = "cdd6f4ff";
+          prompt = "a6adc8ff";
+          placeholder = "6c7086ff";
+          input = "cdd6f4ff";
+          match = "89b4faff";
+          selection = "313244ff";
+          selection-text = "cdd6f4ff";
+          selection-match = "89b4faff";
+          border = "45475aff";
+        };
+        key-bindings = {
+          prev = "none";
+          next = "none";
+          prev-with-wrap = "Up Control+p ISO_Left_Tab";
+          next-with-wrap = "Down Control+n";
+        };
+      };
     };
     keepassxc = {
       enable = true;

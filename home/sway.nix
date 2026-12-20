@@ -7,7 +7,7 @@
 let
   mod = "Mod4";
   caps = "Mod3";
-  menuCommand = "rofi -show combi -combi-modes drun,run -modes combi";
+  menuCommand = lib.getExe pkgs.fuzzel;
 
   screenshotClip = ''grim -g "$(slurp)" - | wl-copy'';
   screenshotSave = ''grim -g "$(slurp)" ~/downloads/ss-$(date +%s).png'';
@@ -355,6 +355,8 @@ in
       floating.criteria = [
         { app_id = "com.github.hluk.copyq"; }
         { app_id = "polkit-gnome-authentication-agent-1"; }
+        { app_id = "wifitui"; }
+        { app_id = "bluetui"; }
       ];
 
       bindkeysToCode = true;
@@ -486,6 +488,15 @@ in
       }
     '';
   };
+
+  # Automatically reload running Sway sessions whenever ~/.config/sway/config
+  # changes during nixos-rebuild switch (safe no-op if Sway is not running).
+  xdg.configFile."sway/config".onChange = ''
+    for sock in "/run/user/$(${lib.getExe' pkgs.coreutils "id"} -u)"/sway-ipc.*.sock; do
+      [ -S "$sock" ] || continue
+      SWAYSOCK="$sock" ${lib.getExe' pkgs.sway "swaymsg"} reload >/dev/null 2>&1 || true
+    done
+  '';
 
   services.kanshi = lib.mkIf isMac {
     enable = true;

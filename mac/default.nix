@@ -50,6 +50,10 @@
 
     # Flatpak is disabled on mac in favor of bwrap-sandboxed native apps.
     flatpak.enable = false;
+
+    # Boot already requires the LUKS passphrase and greetd auto-starts Sway
+    # without a second password prompt, so allow Touch ID immediately after boot.
+    sep.requirePasswordAfterBoot = false;
   };
 
   fileSystems."/boot/efi".options = [
@@ -112,6 +116,14 @@
   zramSwap.enable = true;
 
   services = {
+    # Disk is already unlocked via LUKS passphrase at boot, so auto-start Sway
+    # once instead of prompting for a second password at tuigreet
+    # (default_session still prompts if Sway exits).
+    greetd.settings.initial_session = {
+      user = "sway";
+      command = "sway";
+    };
+
     power-profiles-daemon.enable = true;
     upower.enable = true;
 

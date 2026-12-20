@@ -8,10 +8,10 @@
   imports = [
     ./home/aerc.nix
     ./home/dotfiles.nix
+    ./home/hud.nix
     ./home/programs.nix
     ./home/sandbox.nix
     ./home/sway.nix
-    ./home/waybar.nix
   ];
 
   home = {
@@ -23,7 +23,6 @@
       with pkgs;
       [
         # quality of life
-        rofi
         grim
         slurp
         wl-clipboard
@@ -43,15 +42,14 @@
         # network
         curl
         bind
-        networkmanagerapplet
-        networkmanager_dmenu
+        wifitui
 
         # bluetooth
-        rofi-bluetooth
+        bluetui
         playerctl
 
         # tools
-        python312
+        python3
         powershell
         git
         gh
@@ -68,14 +66,12 @@
         yq
 
         inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
-
-        # notes
-        obsidian
       ]
       ++ (with pkgsUnstable; [
+        ollama
         yt-dlp
-        claude-code
-        codex
+        # claude-code
+        # codex
         rtk
       ]);
   };

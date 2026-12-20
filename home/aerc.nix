@@ -509,7 +509,8 @@ in
         force-client-threads = true;
         fuzzy-complete = true;
         sidebar-width = 22;
-        message-list-split = "horizontal 16";
+        styleset-name = "sharp";
+        message-list-split = "horizontal 12";
         timestamp-format = "2006-01-02 15:04";
         this-day-time-format = "15:04";
         this-week-time-format = "Mon 15:04";
@@ -521,7 +522,7 @@ in
         header-layout = "From|To,Cc|Bcc,Date,Subject";
       };
       compose = {
-        editor = lib.getExe pkgs.nano;
+        editor = "${lib.getExe' config.programs.vscode.package "code"} --wait";
         reply-to-self = false;
       };
       filters = {
@@ -546,7 +547,7 @@ in
     mailSync
   ];
 
-  # Launch aerc from rofi onto workspace 3 (see home/sway.nix assigns."3").
+  # Launch aerc from fuzzel onto workspace 3 (see home/sway.nix assigns."3").
   xdg.desktopEntries.aerc = {
     name = "aerc";
     genericName = "Email Client";
@@ -583,24 +584,6 @@ in
           ''
         ]
         upstreamBinds;
-  };
-
-  xdg.configFile."aerc/aerc.conf" = {
-    force = true;
-    text =
-      let
-        upstreamConf = builtins.readFile "${pkgs.aerc}/share/aerc/aerc.conf";
-      in
-      builtins.replaceStrings
-        [ "[ui]\n" ]
-        [
-          ''
-            [ui]
-            styleset-name=sharp
-            message-list-split=horizontal 12
-          ''
-        ]
-        upstreamConf;
   };
 
   xdg.configFile."aerc/stylesets/sharp" = {

@@ -11,6 +11,7 @@
   ];
 
   time.timeZone = "Asia/Dubai";
+  documentation.nixos.enable = false;
 
   nix = {
     gc = {
@@ -86,7 +87,7 @@
       wrapperFeatures.gtk = true;
       extraPackages = [ ]; # drop default swaylock/swayidle/wmenu; locker is hyprlock
     };
-    waybar.enable = false; # managed by home-manager. until toggling this off I had 2 waybars :)
+    waybar.enable = false; # replaced by floating eww HUD in home/hud.nix
     helium = {
       enable = true;
       policies = {
@@ -132,7 +133,6 @@
         "ExtensionInstallForcelist" = [
           "oboonakemofpalcgghocfoadofidjkkk" # keepassxc
           "dbepggeogbaibhgnhhndojpepiihcmeb" # vimium
-          "fcoeoabgfenejglbffodgkkbkcdhcgfn" # claude
           "acmacodkjbdgmoleebolmdjonilkdbch" # rabby wallet
         ];
       };
