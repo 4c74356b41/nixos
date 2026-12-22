@@ -310,6 +310,9 @@ in
       New-BashStyleAlias gba 'git branch -a @args'
       New-BashStyleAlias gb  'git branch @args'
 
+      # azure
+      function azrlg { az account clear && az login --tenant 2fc13e34-f03f-498b-982a-7cb446e25bc6 --subscription b4f1bf70-074c-496b-a52c-45650464eda4 @args }
+
       function base64-file-me ($b64, $filename = "b64.temp", $print = $true, $encode = $false) {
         if ($encode) {
           $fileBytes = [System.IO.File]::ReadAllBytes("$pwd/$filename")

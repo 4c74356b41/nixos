@@ -69,7 +69,6 @@
         inputs.omp.packages.${pkgs.stdenv.hostPlatform.system}.omp
       ]
       ++ (with pkgsUnstable; [
-        ollama
         yt-dlp
         # claude-code
         # codex

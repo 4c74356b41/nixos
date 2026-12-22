@@ -9,6 +9,17 @@ let
   caps = "Mod3";
   menuCommand = lib.getExe pkgs.fuzzel;
 
+  waitForKeepassxc = lib.getExe (
+    pkgs.writeShellApplication {
+      name = "wait-for-keepassxc";
+      runtimeInputs = [
+        pkgs.coreutils
+        pkgs.systemd
+      ];
+      text = builtins.readFile ../scripts/wait-for-keepassxc.sh;
+    }
+  );
+
   screenshotClip = ''grim -g "$(slurp)" - | wl-copy'';
   screenshotSave = ''grim -g "$(slurp)" ~/downloads/ss-$(date +%s).png'';
 
@@ -245,17 +256,17 @@ in
 
       startup =
         map (cmd: { command = cmd; }) [
+          "keepassxc"
           "foot"
           "foot"
-          "code"
           "Telegram"
           "zapzap"
           "chromium"
-          "keepassxc"
-          "foot --app-id=aerc -T aerc aerc"
           "ksnip"
           "helium"
           "copyq --start-server"
+          "${waitForKeepassxc} foot --app-id=aerc -T aerc aerc"
+          "${waitForKeepassxc} code"
         ]
         ++ lib.optional isMac {
           command = "kanshictl reload || true";

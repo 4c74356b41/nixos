@@ -110,8 +110,16 @@
     # - iso_layout=1: swap <> (next to 1) and `~ (next to Z) so `~ is next to 1.
     extraModprobeConfig = ''
       options hid_apple fnmode=2 swap_fn_leftctrl=1 swap_opt_cmd=1 iso_layout=1
+      # Raise Aurora GPU memory limits from 50% (~14.8 GiB) to 85% (~25.2 GiB)
+      # so 30B+ local LLMs (Ollama/Vulkan) fit in unified memory with headroom.
+      options aurora client_mem_limit_pct=85 mem_limit_pct=85
     '';
   };
+
+  # Apply GPU memory limit immediately on rebuild without waiting for reboot.
+  systemd.tmpfiles.rules = [
+    "w /sys/class/drm/card0/device/gpu_mem_limit_pct - - - - 85"
+  ];
 
   zramSwap.enable = true;
 
@@ -306,19 +314,48 @@
   # so polkitd authorizes KeePassXC Quick Unlock (Touch ID via pam_fprintd).
   environment.systemPackages = [ pkgs.keepassxc ];
 
-  home-manager.users.sway = {
-    services.polkit-gnome.enable = true;
-    home = {
-      packages = [ pkgs.brightnessctl ];
-      pointerCursor = {
-        enable = true;
-        package = pkgs.adwaita-icon-theme;
-        name = "Adwaita";
-        size = 24;
-        sway.enable = true;
-        gtk.enable = true;
-        x11.enable = true;
+  home-manager.users.sway =
+    let
+      ollama = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.ollama-vulkan;
+    in
+    {
+      services.polkit-gnome.enable = true;
+      home = {
+        packages = [
+          pkgs.brightnessctl
+          ollama
+        ];
+        pointerCursor = {
+          enable = true;
+          package = pkgs.adwaita-icon-theme;
+          name = "Adwaita";
+          size = 24;
+          sway.enable = true;
+          gtk.enable = true;
+          x11.enable = true;
+        };
+      };
+      systemd.user.services.ollama = {
+        Unit = {
+          Description = "Ollama local LLM server";
+          After = [ "network-online.target" ];
+        };
+        Service = {
+          ExecStart = "${ollama}/bin/ollama serve";
+          Nice = 19;
+          IOSchedulingClass = "idle";
+          Environment = [
+            "OLLAMA_VULKAN=1"
+            "VK_ICD_FILENAMES=/run/opengl-driver/share/vulkan/icd.d/aurora_icd.aarch64.json"
+            "OLLAMA_GPU_OVERHEAD=2147483648"
+            "OLLAMA_CONTEXT_LENGTH=65536"
+            "OLLAMA_FLASH_ATTENTION=1"
+            "OLLAMA_KV_CACHE_TYPE=q8_0"
+          ];
+          Restart = "on-failure";
+          RestartSec = 3;
+        };
+        Install.WantedBy = [ "default.target" ];
       };
     };
-  };
 }

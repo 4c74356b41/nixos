@@ -111,8 +111,10 @@ in
           HidePasswords = true;
         };
         Security = {
-          AutoLockAfterMinimized = true;
-          AutoLockTimeout = 15;
+          LockDatabaseIdle = true;
+          LockDatabaseIdleSeconds = 1800;
+          LockDatabaseMinimize = false;
+          LockDatabaseScreenLock = true;
 
           EnableCopyOnDoubleClick = true;
           QuickUnlock = isMac;
@@ -155,6 +157,7 @@ in
           "chat.viewSessions.orientation" = "stacked";
           "editor.minimap.enabled" = false;
           "workbench.sideBar.location" = "right";
+          "workbench.startupEditor" = "none";
           "workbench.tree.indent" = 16;
 
           # --- Editor Behavior & Formatting ---
@@ -278,8 +281,10 @@ in
 
         extensions = with pkgs.vscode-extensions; [
           github.vscode-pull-request-github
+          gruntfuggly.todo-tree
           ms-vscode.powershell
           vscodevim.vim
+          yzhang.markdown-all-in-one
         ];
       };
     };
