@@ -209,6 +209,8 @@ in
       skip_dir = "Desktop"
       skip_dir = "Attachments"
       skip_dir = "ArrowBackup"
+      skip_dir = "minimal-rom"
+      skip_dir = "tanzanite-keys"
     '';
 
     ".config/git/config".text = ''
