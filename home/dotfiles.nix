@@ -5,6 +5,12 @@
   ...
 }:
 let
+  poshGit = pkgs.fetchFromGitHub {
+    owner = "dahlbyk";
+    repo = "posh-git";
+    rev = "v1.1.0";
+    hash = "sha256-mcqXmDvPR3gZcWVAsdEVvSZyisd87eb74OD62TXD0Hw=";
+  };
   playwrightMcpJson = builtins.toJSON {
     command = "podman";
     args = [
@@ -239,12 +245,6 @@ in
     "_git/.antigravityignore".text = globalIgnore;
 
     ".config/powershell/Microsoft.PowerShell_profile.ps1".text = ''
-      if (-not (Test-Path "$HOME/.local/share/powershell/Modules/posh-git")) {
-        Register-PSRepository -Default -ErrorAction SilentlyContinue
-        Set-PSRepository -Name "PSGallery" -InstallationPolicy Trusted -ErrorAction SilentlyContinue
-        Install-Module "posh-git" -Force
-      }
-
       New-Alias -Name ctj -Value ConvertTo-Json
       New-Alias -Name cfj -Value ConvertFrom-Json
 
@@ -278,7 +278,7 @@ in
 
       # git & shell ergonomics
       Set-Location "~/_git"
-      Import-Module posh-git
+      Import-Module "${poshGit}/src/posh-git.psd1"
       $GitPromptSettings.DefaultPromptSuffix.Text = ""
       $GitPromptSettings.DefaultPromptBeforeSuffix.Text = ' [$(get-date -Format "hh:mm:ss dd-MM-yyyy")]`n'
       $GitPromptSettings.DefaultPromptPath.Text = '$( ( Get-PromptPath ) -replace "^~/_git","#" )'
