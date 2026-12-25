@@ -5,6 +5,27 @@
   ...
 }:
 let
+  playwrightMcpJson = builtins.toJSON {
+    command = "podman";
+    args = [
+      "run"
+      "-i"
+      "--rm"
+      "--shm-size=2g"
+      "--read-only"
+      "--cap-drop=ALL"
+      "--security-opt=no-new-privileges"
+      "--tmpfs"
+      "/tmp:rw,nosuid,nodev"
+      "--tmpfs"
+      "/home/node:rw,nosuid,nodev,mode=1777"
+      "-v"
+      "playwright-profile:/home/node/profile:U"
+      "mcr.microsoft.com/playwright/mcp:latest"
+      "--user-data-dir"
+      "/home/node/profile"
+    ];
+  };
   globalIgnore = ''
     # AI / Agent Local State
     .claude
@@ -182,6 +203,7 @@ in
   home.file = {
     ".config/onedrive/config".text = ''
       sync_dir = "/home/sway/dl"
+      monitor_interval = "21600"
       skip_dir = "tb"
       skip_dir = "Pictures"
       skip_dir = "Desktop"
@@ -326,6 +348,24 @@ in
           }
         }
       }
+
+      # bluetooth audio recovery (keeps Chromium/Pulse clients connected)
+      function Reset-BtAudio {
+        param([string]$Mac = 'E4:58:BC:7B:BF:FB')
+
+        systemctl --user restart wireplumber
+        Start-Sleep -Seconds 3
+
+        $status = wpctl status
+        if ($status -notmatch 'Bose QC|bluez5') {
+          bluetoothctl disconnect $Mac | Out-Null
+          Start-Sleep -Seconds 1
+          bluetoothctl connect $Mac | Out-Null
+          Start-Sleep -Seconds 2
+        }
+
+        wpctl status
+      }
     '';
 
     ".config/net.imput.helium/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json".text = ''
@@ -350,6 +390,30 @@ in
       (gtk_accel_path "<Actions>/ThunarWindow/back-alt" "")
     '';
   };
+
+  # Merge declarative MCP servers into ~/.gemini/config/mcp_config.json without
+  # touching secret-bearing entries like "wallet" or storing tokens in Nix/git.
+  home.activation.geminiMcpConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    (
+      set -eu
+      mcp_dir="${config.home.homeDirectory}/.gemini/config"
+      mcp_file="$mcp_dir/mcp_config.json"
+      ${lib.getExe' pkgs.coreutils "mkdir"} -p "$mcp_dir"
+      tmp="$(${lib.getExe' pkgs.coreutils "mktemp"} "$mcp_dir/.mcp_config.json.XXXXXX")"
+      trap '${lib.getExe' pkgs.coreutils "rm"} -f "$tmp"' EXIT
+      if [ -s "$mcp_file" ]; then
+        ${lib.getExe pkgs.jq} --argjson pw ${lib.escapeShellArg playwrightMcpJson} \
+          '.mcpServers = ((.mcpServers // {}) + { playwright: $pw })' \
+          "$mcp_file" > "$tmp"
+      else
+        ${lib.getExe pkgs.jq} -n --argjson pw ${lib.escapeShellArg playwrightMcpJson} \
+          '{ mcpServers: { playwright: $pw } }' > "$tmp"
+      fi
+      ${lib.getExe' pkgs.coreutils "chmod"} 600 "$tmp"
+      ${lib.getExe' pkgs.coreutils "mv"} "$tmp" "$mcp_file"
+      trap - EXIT
+    )
+  '';
 
   systemd.user.tmpfiles.rules = [
     "d %h/_git 0755 - - -"

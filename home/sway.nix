@@ -14,17 +14,47 @@ let
       name = "wait-for-keepassxc";
       runtimeInputs = [
         pkgs.coreutils
+        pkgs.curl
         pkgs.systemd
       ];
       text = builtins.readFile ../scripts/wait-for-keepassxc.sh;
     }
   );
 
+  nixosRebuildPopup = pkgs.writeShellScript "nixos-rebuild-popup" ''
+    echo "=== nixos-rebuild switch --flake /home/sway/nixos ==="
+    if sudo nixos-rebuild switch --flake /home/sway/nixos; then
+      echo ""
+      echo "=== OK (exit 0) ==="
+    else
+      rc=$?
+      echo ""
+      echo "=== FAILED (exit $rc) ==="
+    fi
+    read -r -p "Press Enter to close..." _
+  '';
+
   screenshotClip = ''grim -g "$(slurp)" - | wl-copy'';
   screenshotSave = ''grim -g "$(slurp)" ~/downloads/ss-$(date +%s).png'';
 
   kbdBrightnessUp = "exec brightnessctl -d kbd_backlight s +10%";
   kbdBrightnessDown = "exec brightnessctl -d kbd_backlight s 10%-";
+
+  windowSwitcher = pkgs.writeShellScript "sway-window-switcher" ''
+    id="$(
+      swaymsg -t get_tree \
+        | ${lib.getExe pkgs.jq} -r '
+            .. | objects
+            | select(.type? == "workspace") as $ws
+            | $ws | .. | objects
+            | select(.type? == "con" or .type? == "floating_con")
+            | select(.pid? != null and .name? != null)
+            | "\(.id)\t[\($ws.name)] \(.app_id // .window_properties.class // "?") — \(.name)"
+          ' \
+        | ${menuCommand} --dmenu --with-nth=2 --match-nth=2 --accept-nth=1 --prompt='Window: '
+    )" || exit 0
+    [ -n "$id" ] && exec swaymsg "[con_id=$id] focus"
+  '';
 
   mkHyprlockLabel =
     {
@@ -72,13 +102,19 @@ let
       ${pkgs.jq}/bin/jq -r '.[] | select(.active and .name != "eDP-1") | .name' <<<"$outputs_json" | head -n1
     }
 
+    ws_json="$(swaymsg -t get_workspaces)"
+    moved=0
+
     assign_ws() {
       local ws="$1"
       shift
       local primary="$1"
       swaymsg "workspace \"$ws\" output $*" >/dev/null 2>&1 || true
-      if swaymsg -t get_workspaces | ${pkgs.jq}/bin/jq -e --arg n "$ws" '.[] | select(.num == ($n | tonumber))' >/dev/null; then
+      local cur_output
+      cur_output="$(${pkgs.jq}/bin/jq -r --arg n "$ws" '.[] | select(.num == ($n | tonumber)) | .output' <<<"$ws_json")"
+      if [ -n "$cur_output" ] && [ "$cur_output" != "$primary" ]; then
         swaymsg "[workspace=\"$ws\"] move workspace to output $primary" >/dev/null 2>&1 || true
+        moved=1
       fi
     }
 
@@ -120,6 +156,14 @@ let
         done
         ;;
     esac
+
+    if [ "$moved" -eq 1 ]; then
+      while IFS= read -r ws_name; do
+        [ -n "$ws_name" ] && swaymsg "workspace \"$ws_name\"" >/dev/null 2>&1 || true
+      done < <(${pkgs.jq}/bin/jq -r '.[] | select(.visible) | .name' <<<"$ws_json")
+      focused_ws="$(${pkgs.jq}/bin/jq -r '.[] | select(.focused) | .name' <<<"$ws_json")"
+      [ -n "$focused_ws" ] && swaymsg "workspace \"$focused_ws\"" >/dev/null 2>&1 || true
+    fi
   '';
 in
 {
@@ -261,12 +305,12 @@ in
           "foot"
           "Telegram"
           "zapzap"
-          "chromium"
           "ksnip"
-          "helium"
+          "${waitForKeepassxc} --wait-network chromium"
+          "${waitForKeepassxc} --wait-network helium"
           "copyq --start-server"
-          "${waitForKeepassxc} foot --app-id=aerc -T aerc aerc"
-          "${waitForKeepassxc} code"
+          "${waitForKeepassxc} --wait-keypass foot --app-id=aerc -T aerc aerc"
+          "${waitForKeepassxc} --wait-keypass code"
         ]
         ++ lib.optional isMac {
           command = "kanshictl reload || true";
@@ -368,14 +412,12 @@ in
         { app_id = "polkit-gnome-authentication-agent-1"; }
         { app_id = "wifitui"; }
         { app_id = "bluetui"; }
+        { app_id = "nixos-rebuild"; }
       ];
 
       bindkeysToCode = true;
       keybindings = {
-        "${mod}+Shift+F12" = "exec systemctl poweroff";
-        "${mod}+Shift+F11" = "exec systemctl reboot";
-        "${mod}+Shift+F10" = "exec systemctl ${if isMac then "poweroff" else "suspend"}";
-        "${mod}+Shift+F9" = "exec rfkill toggle bluetooth";
+        "${caps}+F6" = "exec rfkill toggle bluetooth";
         "Alt+F4" = "kill";
         "${mod}+Shift+c" = "reload";
         "${mod}+Tab" = "workspace next";
@@ -385,7 +427,8 @@ in
         "${mod}+Shift+s" = "exec ${screenshotClip}";
         "${caps}+Shift+s" = "exec ${screenshotSave}";
         "${mod}+p" = "exec curl -s ipinfo.io/ip | wl-copy";
-        "${mod}+Return" = "exec foot";
+        "${mod}+Return" = "exec foot agy agentview";
+        "${mod}+Shift+a" = "exec foot --app-id=nixos-rebuild -T nixos-rebuild ${nixosRebuildPopup}";
         "${mod}+q" = "exec thunar";
         "${mod}+Left" = "focus left";
         "${mod}+Down" = "focus down";
@@ -404,7 +447,7 @@ in
         "${mod}+Shift+minus" = "move scratchpad";
         "${mod}+minus" = "scratchpad show";
         "${mod}+r" = "mode resize";
-        "XF86AudioRaiseVolume" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+";
+        "XF86AudioRaiseVolume" = "exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+'";
         "XF86AudioLowerVolume" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-";
         "XF86AudioMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
         "XF86AudioPlay" = "exec playerctl play-pause";
@@ -439,6 +482,9 @@ in
         Delete = 9;
       }
       // lib.optionalAttrs (!isMac) {
+        "${mod}+Shift+F12" = "exec systemctl poweroff";
+        "${mod}+Shift+F11" = "exec systemctl reboot";
+        "${mod}+Shift+F10" = "exec systemctl suspend";
         "${mod}+space" = "focus mode_toggle";
       }
       // lib.optionalAttrs isMac (
@@ -452,6 +498,20 @@ in
           "XF86KbdBrightnessDown" = kbdBrightnessDown;
           "Shift+XF86MonBrightnessUp" = kbdBrightnessUp;
           "Shift+XF86MonBrightnessDown" = kbdBrightnessDown;
+          # Caps (Hyper/Mod3) + F1..F12 matching the printed MacBook icons.
+          # F5 (dictation mic) toggles mic mute (no dictation daemon configured).
+          # F6 toggles Bluetooth (bound in shared keybindings).
+          "${caps}+F1" = "exec brightnessctl -c backlight s 10%-";
+          "${caps}+F2" = "exec brightnessctl -c backlight s +10%";
+          "${caps}+F3" = "exec ${windowSwitcher}";
+          "${caps}+F4" = "exec ${menuCommand}";
+          "${caps}+F5" = "exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+          "${caps}+F7" = "exec playerctl previous";
+          "${caps}+F8" = "exec playerctl play-pause";
+          "${caps}+F9" = "exec playerctl next";
+          "${caps}+F10" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+          "${caps}+F11" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-";
+          "${caps}+F12" = "exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+'";
           # Power button is remapped to KEY_DELETE in mac/default.nix; ignore raw XF86PowerOff in live sessions.
           "XF86PowerOff" = "nop";
         }

@@ -112,9 +112,9 @@ in
         };
         Security = {
           LockDatabaseIdle = true;
-          LockDatabaseIdleSeconds = 1800;
+          LockDatabaseIdleSeconds = 7200;
           LockDatabaseMinimize = false;
-          LockDatabaseScreenLock = true;
+          LockDatabaseScreenLock = false;
 
           EnableCopyOnDoubleClick = true;
           QuickUnlock = isMac;
@@ -156,6 +156,7 @@ in
           "breadcrumbs.enabled" = false;
           "chat.viewSessions.orientation" = "stacked";
           "editor.minimap.enabled" = false;
+          "workbench.panel.opensMaximized" = "never";
           "workbench.sideBar.location" = "right";
           "workbench.startupEditor" = "none";
           "workbench.tree.indent" = 16;
@@ -227,7 +228,11 @@ in
           };
 
           # --- Terminal ---
+          "debug.internalConsoleOptions" = "neverOpen";
+          "debug.openDebug" = "neverOpen";
           "terminal.integrated.defaultProfile.linux" = "pwsh";
+          "terminal.integrated.focusAfterRun" = "none";
+          "terminal.integrated.hideOnStartup" = "always";
           "terminal.integrated.scrollback" = 10000;
 
           # --- Git ---
@@ -251,6 +256,8 @@ in
           "powershell.codeFormatting.autoCorrectAliases" = true;
           "powershell.codeFormatting.pipelineIndentationStyle" = "IncreaseIndentationForFirstPipeline";
           "powershell.codeFormatting.useCorrectCasing" = true;
+          "powershell.integratedConsole.focusConsoleOnExecute" = false;
+          "powershell.integratedConsole.showOnStartup" = false;
           "powershell.promptToUpdatePowerShell" = false;
 
           # --- Vim ---

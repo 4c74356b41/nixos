@@ -17,6 +17,7 @@ let
   date = lib.getExe' pkgs.coreutils "date";
   sleep = lib.getExe' pkgs.coreutils "sleep";
   bluetoothctl = lib.getExe' pkgs.bluez "bluetoothctl";
+  dbusMonitor = lib.getExe' pkgs.dbus "dbus-monitor";
   rfkill = lib.getExe' pkgs.util-linux "rfkill";
   foot = lib.getExe pkgs.foot;
   wifitui = lib.getExe pkgs.wifitui;
@@ -62,26 +63,36 @@ let
 
   btScript = pkgs.writeShellScript "hud-bt" ''
     set -eu
-    if ! ${bluetoothctl} show 2>/dev/null | ${grep} -q 'Powered: yes'; then
-      printf '{"text":"bt","cls":"off"}\n'
-      exit 0
-    fi
-    devs="$(${bluetoothctl} devices Connected 2>/dev/null || true)"
-    if [ -z "$devs" ]; then
-      printf '{"text":"bt","cls":"on"}\n'
-      exit 0
-    fi
-    bat=""
-    while IFS= read -r line; do
-      mac="$(printf '%s\n' "$line" | ${awk} '{print $2}')"
-      [ -n "$mac" ] || continue
-      pct="$(${bluetoothctl} info "$mac" 2>/dev/null | ${sed} -n 's/.*Battery Percentage:.*(\([0-9]\+\)).*/\1/p' | ${head} -n1 || true)"
-      if [ -n "$pct" ]; then
-        bat="''${pct}%"
-        break
+    emit() {
+      if ! ${bluetoothctl} show 2>/dev/null | ${grep} -q 'Powered: yes'; then
+        printf '{"text":"bt","cls":"off"}\n'
+        return
       fi
-    done <<< "$devs"
-    printf '{"text":"%s","cls":"connected"}\n' "''${bat:-bt}"
+      devs="$(${bluetoothctl} devices Connected 2>/dev/null || true)"
+      if [ -z "$devs" ]; then
+        printf '{"text":"bt","cls":"on"}\n'
+        return
+      fi
+      bat=""
+      while IFS= read -r line; do
+        mac="$(printf '%s\n' "$line" | ${awk} '{print $2}')"
+        [ -n "$mac" ] || continue
+        pct="$(${bluetoothctl} info "$mac" 2>/dev/null | ${sed} -n 's/.*Battery Percentage:.*(\([0-9]\+\)).*/\1/p' | ${head} -n1 || true)"
+        if [ -n "$pct" ]; then
+          bat="''${pct}%"
+          break
+        fi
+      done <<< "$devs"
+      printf '{"text":"%s","cls":"connected"}\n' "''${bat:-bt}"
+    }
+    emit
+    ${dbusMonitor} --system \
+      "type='signal',sender='org.bluez',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'" \
+      2>/dev/null \
+      | ${grep} --line-buffered -E 'string "(Powered|Connected|Percentage)"' \
+      | while IFS= read -r _; do
+          emit
+        done
   '';
 
   clockScript = pkgs.writeShellScript "hud-clock" ''
@@ -168,7 +179,7 @@ in
         (defpoll net :interval "5s" :initial '{"text":"off","cls":"off"}'
           "${netScript}")
 
-        (defpoll bt :interval "5s" :initial '{"text":"bt","cls":"off"}'
+        (deflisten bt :initial '{"text":"bt","cls":"off"}'
           "${btScript}")
         ${lib.optionalString isMac ''
 
@@ -181,7 +192,7 @@ in
           :geometry (geometry :x "${if isMac then "849px" else "4px"}"
                               :y "1px"
                               :anchor "top right")
-          :stacking "fg"
+          :stacking "overlay"
           :exclusive false
           :focusable false
           (box :class "hud" :space-evenly false :spacing 6

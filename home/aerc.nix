@@ -364,15 +364,31 @@ let
             os.replace(tmp_link, AERC_ACCOUNTS_LINK)
 
 
-    def run_mbsync(rdir: Path, quiet: bool) -> int:
+    def run_mbsync(rdir: Path, quiet: bool, warn_on_notice: bool = False) -> int:
         mbsyncrc = rdir / "mbsyncrc"
         if not mbsyncrc.exists():
             return 0
         cmd = [MBSYNC_BIN, "-c", str(mbsyncrc), "-a"]
-        if quiet:
-            cmd.insert(1, "-q")
-        proc = subprocess.run(cmd, check=False)
-        return proc.returncode
+        if not quiet:
+            proc = subprocess.run(cmd, check=False)
+            return proc.returncode
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        output = (proc.stdout + "\n" + proc.stderr).strip()
+        if output:
+            write_private(rdir / "last-sync.log", output + "\n")
+        notices = [
+            line.strip()
+            for line in output.splitlines()
+            if line.strip().startswith(("Notice:", "Error:", "IMAP error:", "Maildir error:", "Socket error:"))
+        ]
+        if proc.returncode != 0:
+            msg = notices[-1] if notices else f"mbsync exited with {proc.returncode}"
+            print(f"mail-sync failed: {msg} (see {rdir / 'last-sync.log'})", file=sys.stderr)
+            return proc.returncode
+        if warn_on_notice and notices:
+            print(f"mail-sync warning: {notices[-1]} (see {rdir / 'last-sync.log'})", file=sys.stderr)
+            return 1
+        return 0
 
 
     def maildirs_empty(accounts: list[dict]) -> bool:
@@ -417,7 +433,7 @@ let
         lock_path = rdir / ".sync.lock"
         lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            lock_flags = fcntl.LOCK_EX | (fcntl.LOCK_NB if (args.background or args.sync_only) else 0)
+            lock_flags = fcntl.LOCK_EX | (fcntl.LOCK_NB if args.background else 0)
             try:
                 fcntl.flock(lock_fd, lock_flags)
             except BlockingIOError:
@@ -467,7 +483,11 @@ let
                     )
                 return 1
 
-            return run_mbsync(rdir, quiet=(args.background or args.sync_only))
+            return run_mbsync(
+                rdir,
+                quiet=(args.background or args.sync_only),
+                warn_on_notice=args.sync_only,
+            )
         finally:
             os.close(lock_fd)
 
@@ -573,14 +593,21 @@ in
         <F5> = :check-mail<Enter>
       ''
       + builtins.replaceStrings
-        [ "[messages]\n" ]
         [
+          "\\[t = :prev-tab<Enter>\n"
+          "\\]t = :next-tab<Enter>\n"
+          "[messages]\n"
+        ]
+        [
+          ""
+          ""
           ''
             [messages]
             <A-Up> = :prev-folder<Enter>
             <A-Down> = :next-folder<Enter>
             <Del> = :delete<Enter>
             <A-Del> = :choose -o y 'Really delete this folder?' 'rmdir -f'<Enter>
+            } = :read -t<Enter>
           ''
         ]
         upstreamBinds;
@@ -603,5 +630,25 @@ in
       dirlist_unread.fg=#ffeb3b
       dirlist_unread.bold=true
     '';
+  };
+
+  systemd.user.services.mail-sync = {
+    Unit = {
+      Description = "Sync mail via mbsync (KeePassXC Secret Service)";
+      After = [ "network-online.target" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${mailSync}/bin/mail-sync --background";
+    };
+  };
+
+  systemd.user.timers.mail-sync = {
+    Unit.Description = "Run mail-sync every 6 hours";
+    Timer = {
+      OnBootSec = "10m";
+      OnUnitActiveSec = "6h";
+    };
+    Install.WantedBy = [ "timers.target" ];
   };
 }

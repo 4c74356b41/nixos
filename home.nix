@@ -60,6 +60,8 @@
         (azure-cli.override { withImmutableConfig = false; })
         terraform
         tflint
+        open-policy-agent
+        conftest
 
         jsonnet
         jq
@@ -80,6 +82,7 @@
   xdg.mimeApps = {
     enable = true;
     defaultApplications = {
+      "application/pdf" = "helium.desktop";
       "text/html" = "helium.desktop";
       "x-scheme-handler/http" = "helium.desktop";
       "x-scheme-handler/https" = "helium.desktop";

@@ -40,7 +40,7 @@ let
 
         wayland_sock="$rt/''${WAYLAND_DISPLAY:-wayland-1}"
         pw_sock="$rt/pipewire-0"
-        pulse_sock="$rt/pulse/native"
+        pulse_dir="$rt/pulse"
 
         bwrap_args=(
           --unshare-all
@@ -72,7 +72,9 @@ let
 
         [ -S "$wayland_sock" ] && bwrap_args+=(--bind "$wayland_sock" "$wayland_sock")
         [ -S "$pw_sock" ] && bwrap_args+=(--ro-bind "$pw_sock" "$pw_sock")
-        [ -S "$pulse_sock" ] && bwrap_args+=(--dir "$rt/pulse" --ro-bind "$pulse_sock" "$pulse_sock")
+        # Bind the directory (not the socket file) so recreated pulse/native inodes
+        # stay visible inside the sandbox after pipewire-pulse.socket restarts.
+        [ -d "$pulse_dir" ] && bwrap_args+=(--ro-bind "$pulse_dir" "$pulse_dir")
         ${lib.concatMapStringsSep "\n        " (
           p: ''[ -d ${lib.escapeShellArg p} ] && bwrap_args+=(--tmpfs ${lib.escapeShellArg p})''
         ) maskPaths}

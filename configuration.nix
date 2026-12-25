@@ -135,6 +135,10 @@
           "dbepggeogbaibhgnhhndojpepiihcmeb" # vimium
           "acmacodkjbdgmoleebolmdjonilkdbch" # rabby wallet
         ];
+        "CookiesAllowedForUrls" = [
+          "[*.]google.com"
+          "[*.]accounts.google.com"
+        ];
       };
       flags = [
         "--new-window"
@@ -171,7 +175,8 @@
         extraConfig = {
           "10-bluez" = {
             "monitor.bluez.properties" = {
-              "bluez5.enable-msbc" = true;
+              # TODO: revert enable-msbc=false once A2DP<->HFP drop root cause is captured via btmon (CVSD still drops on btcentauri_t6050)
+              "bluez5.enable-msbc" = false;
               "bluez5.enable-hw-volume" = true;
             };
           };
@@ -200,6 +205,7 @@
   systemd = {
     # Avoid crash-looping before interactive `onedrive` login creates refresh_token.
     user.services."onedrive@".unitConfig.ConditionPathExists = "%h/.config/%i/refresh_token";
+    user.services.onedrive.wantedBy = [ "default.target" ];
 
     services = {
       greetd.serviceConfig = {

@@ -27,6 +27,19 @@
       sway-unwrapped = prev.sway-unwrapped.overrideAttrs (old: {
         mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwerror=false" ];
       });
+      # Backport PipeWire 1.6.12 bluez5 fixes (error_count reset, async node
+      # removal race with WirePlumber 0.5.17+, unique device/transport serial)
+      # onto aurora-pipewire while keeping all of Aurora's audio/HDMI patches.
+      aurora-pipewire = prev.aurora-pipewire.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          ./patches/pipewire/0001-reset-error-count.patch
+          ./patches/pipewire/0002-async-remove-node.patch
+          ./patches/pipewire/0003-unique-serial.patch
+        ];
+      });
+      # WirePlumber 0.5.21 from nixpkgs-unstable (bluez device tracking &
+      # loopback bound-ID fixes).
+      inherit (inputs.nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}) wireplumber;
     })
   ];
 
