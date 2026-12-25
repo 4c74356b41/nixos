@@ -3,6 +3,7 @@
   inputs,
   lib,
   pkgs,
+  pkgsUnstable,
   ...
 }:
 {
@@ -31,7 +32,7 @@
   ];
 
   aurora = {
-    update.flake = "/home/sway/nixos#mac";
+    update.flake = "${config.users.users.sway.home}/nixos#mac";
 
     # Speakers unused: no speaker protection daemon or boot-time
     # speaker calibration. The kernel keeps the amps at its safe
@@ -308,36 +309,32 @@
   # so polkitd authorizes KeePassXC Quick Unlock (Touch ID via pam_fprintd).
   environment.systemPackages = [ pkgs.keepassxc ];
 
-  home-manager.users.sway =
-    let
-      ollama = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.ollama-vulkan;
-    in
-    {
-      home.packages = [
-        pkgs.brightnessctl
-        ollama
-      ];
-      systemd.user.services.ollama = {
-        Unit = {
-          Description = "Ollama local LLM server";
-          After = [ "network-online.target" ];
-        };
-        Service = {
-          ExecStart = "${ollama}/bin/ollama serve";
-          Nice = 19;
-          IOSchedulingClass = "idle";
-          Environment = [
-            "OLLAMA_VULKAN=1"
-            "VK_ICD_FILENAMES=/run/opengl-driver/share/vulkan/icd.d/aurora_icd.aarch64.json"
-            "OLLAMA_GPU_OVERHEAD=2147483648"
-            "OLLAMA_CONTEXT_LENGTH=65536"
-            "OLLAMA_FLASH_ATTENTION=1"
-            "OLLAMA_KV_CACHE_TYPE=q8_0"
-          ];
-          Restart = "on-failure";
-          RestartSec = 3;
-        };
-        Install.WantedBy = [ "default.target" ];
+  home-manager.users.sway = {
+    home.packages = [
+      pkgs.brightnessctl
+      pkgsUnstable.ollama-vulkan
+    ];
+    systemd.user.services.ollama = {
+      Unit = {
+        Description = "Ollama local LLM server";
+        After = [ "network-online.target" ];
       };
+      Service = {
+        ExecStart = "${pkgsUnstable.ollama-vulkan}/bin/ollama serve";
+        Nice = 19;
+        IOSchedulingClass = "idle";
+        Environment = [
+          "OLLAMA_VULKAN=1"
+          "VK_ICD_FILENAMES=/run/opengl-driver/share/vulkan/icd.d/aurora_icd.aarch64.json"
+          "OLLAMA_GPU_OVERHEAD=2147483648"
+          "OLLAMA_CONTEXT_LENGTH=65536"
+          "OLLAMA_FLASH_ATTENTION=1"
+          "OLLAMA_KV_CACHE_TYPE=q8_0"
+        ];
+        Restart = "on-failure";
+        RestartSec = 3;
+      };
+      Install.WantedBy = [ "default.target" ];
     };
+  };
 }

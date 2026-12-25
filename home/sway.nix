@@ -1,7 +1,9 @@
 {
-  lib,
-  pkgs,
+  config,
   isMac,
+  lib,
+  monitors,
+  pkgs,
   ...
 }:
 let
@@ -22,8 +24,8 @@ let
   );
 
   nixosRebuildPopup = pkgs.writeShellScript "nixos-rebuild-popup" ''
-    echo "=== nixos-rebuild switch --flake /home/sway/nixos ==="
-    if sudo nixos-rebuild switch --flake /home/sway/nixos; then
+    echo "=== nixos-rebuild switch --sudo --flake ${config.home.homeDirectory}/nixos ==="
+    if nixos-rebuild switch --sudo --flake ${lib.escapeShellArg "${config.home.homeDirectory}/nixos"}; then
       echo ""
       echo "=== OK (exit 0) ==="
     else
@@ -85,8 +87,22 @@ let
       "${prefix}+Shift+${key}" = "move container to workspace number ${toString ws}";
     }) bindings;
 
-  aocDesc = "AOC Q32V5CE VSANCJA000111";
-  viewsonicDesc = "ViewSonic Corporation VG2709U-2K XSR251000350";
+  dualExternalOutputs = [
+    {
+      criteria = monitors.aoc;
+      status = "enable";
+      mode = "2560x1440@74.994Hz";
+      scale = 1.0;
+      position = "0,0";
+    }
+    {
+      criteria = monitors.viewsonic;
+      status = "enable";
+      mode = "2560x1440@74.999Hz";
+      scale = 1.0;
+      position = "2560,0";
+    }
+  ];
 
   swayLayout = pkgs.writeShellScript "sway-layout" ''
     set -euo pipefail
@@ -95,7 +111,7 @@ let
     outputs_json="$(swaymsg -t get_outputs)"
 
     find_output_by_desc() {
-      ${pkgs.jq}/bin/jq -r --arg d "$1" '.[] | select(.active and (.make + " " + .model + " " + .serial) == $d) | .name' <<<"$outputs_json" | head -n1
+      ${pkgs.jq}/bin/jq -r --arg d "$1" '.[] | select(.active and (((.make // "") + " " + (.model // "") + " " + (.serial // "")) == $d)) | .name' <<<"$outputs_json" | head -n1
     }
 
     find_first_external() {
@@ -137,8 +153,8 @@ let
         done
         ;;
       triple)
-        aoc="$(find_output_by_desc "${aocDesc}")"
-        viewsonic="$(find_output_by_desc "${viewsonicDesc}")"
+        aoc="$(find_output_by_desc "${monitors.aoc}")"
+        viewsonic="$(find_output_by_desc "${monitors.viewsonic}")"
         if [ -z "$aoc" ] || [ -z "$viewsonic" ]; then
           exit 0
         fi
@@ -163,8 +179,8 @@ let
         done
         ;;
       desktop-dual)
-        aoc="$(find_output_by_desc "${aocDesc}")"
-        viewsonic="$(find_output_by_desc "${viewsonicDesc}")"
+        aoc="$(find_output_by_desc "${monitors.aoc}")"
+        viewsonic="$(find_output_by_desc "${monitors.viewsonic}")"
         if [ -z "$aoc" ] || [ -z "$viewsonic" ]; then
           exit 0
         fi
@@ -347,7 +363,7 @@ in
           # Triple-monitor priorities (ViewSonic right = foot 1 + VS Code 7,
           # AOC left = browsers 8-12, eDP-1 = 2-6); falls back cleanly in dual/single.
           (assignWorkspaces [
-            viewsonicDesc
+            monitors.viewsonic
             "eDP-1"
             "DP-1"
             "DP-2"
@@ -355,30 +371,30 @@ in
           ] [ 1 ])
           ++ (assignWorkspaces [
             "eDP-1"
-            viewsonicDesc
-            aocDesc
+            monitors.viewsonic
+            monitors.aoc
             "DP-1"
             "DP-2"
             "HDMI-A-1"
           ] (lib.range 2 6))
           ++ (assignWorkspaces [
-            viewsonicDesc
-            aocDesc
+            monitors.viewsonic
+            monitors.aoc
             "DP-1"
             "DP-2"
             "HDMI-A-1"
             "eDP-1"
           ] [ 7 ])
           ++ (assignWorkspaces [
-            aocDesc
+            monitors.aoc
             "DP-1"
             "DP-2"
             "HDMI-A-1"
             "eDP-1"
           ] (lib.range 8 12))
         else
-          (assignWorkspaces [ viewsonicDesc "DP-7" aocDesc "HDMI-A-1" ] (lib.range 1 6)) # Win + nav (Right)
-          ++ (assignWorkspaces [ aocDesc "HDMI-A-1" viewsonicDesc "DP-7" ] (lib.range 7 12)); # Caps + nav (Left)
+          (assignWorkspaces [ monitors.viewsonic "DP-7" monitors.aoc "HDMI-A-1" ] (lib.range 1 6)) # Win + nav (Right)
+          ++ (assignWorkspaces [ monitors.aoc "HDMI-A-1" monitors.viewsonic "DP-7" ] (lib.range 7 12)); # Caps + nav (Left)
 
       assigns =
         lib.mapAttrs
@@ -420,7 +436,6 @@ in
 
       bindkeysToCode = true;
       keybindings = {
-        "${caps}+F6" = "exec rfkill toggle bluetooth";
         "Alt+F4" = "kill";
         "${mod}+Shift+c" = "reload";
         "${mod}+Tab" = "workspace next";
@@ -450,12 +465,6 @@ in
         "${mod}+Shift+minus" = "move scratchpad";
         "${mod}+minus" = "scratchpad show";
         "${mod}+r" = "mode resize";
-        "XF86AudioRaiseVolume" = "exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+'";
-        "XF86AudioLowerVolume" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-";
-        "XF86AudioMute" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-        "XF86AudioPlay" = "exec playerctl play-pause";
-        "XF86AudioPrev" = "exec playerctl previous";
-        "XF86AudioNext" = "exec playerctl next";
       }
       # Win (Mod4) + nav: first monitor, workspaces 1-6
       // mkWorkspaceBinds mod {
@@ -484,12 +493,13 @@ in
         End = 8;
         Delete = 9;
       }
-      # Shared keyboard-agnostic workspace & media/window binds (keeps Mod4+Space free for XKB US/RU toggle).
+      # Shared keyboard-agnostic workspace & Caps+F* binds (keeps Mod4+Space free for XKB US/RU toggle).
       // {
         "${mod}+m" = "focus mode_toggle";
         "${caps}+F3" = "exec ${windowSwitcher}";
         "${caps}+F4" = "exec ${menuCommand}";
         "${caps}+F5" = "exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+        "${caps}+F6" = "exec rfkill toggle bluetooth";
         "${caps}+F7" = "exec playerctl previous";
         "${caps}+F8" = "exec playerctl play-pause";
         "${caps}+F9" = "exec playerctl next";
@@ -524,14 +534,12 @@ in
       }
       // lib.optionalAttrs isMac {
         # Display & keyboard backlight
-        "XF86MonBrightnessUp" = "exec brightnessctl -c backlight s +10%";
-        "XF86MonBrightnessDown" = "exec brightnessctl -c backlight s 10%-";
+        "${caps}+F1" = "exec brightnessctl -c backlight s 10%-";
+        "${caps}+F2" = "exec brightnessctl -c backlight s +10%";
         "XF86KbdBrightnessUp" = kbdBrightnessUp;
         "XF86KbdBrightnessDown" = kbdBrightnessDown;
         "Shift+XF86MonBrightnessUp" = kbdBrightnessUp;
         "Shift+XF86MonBrightnessDown" = kbdBrightnessDown;
-        "${caps}+F1" = "exec brightnessctl -c backlight s 10%-";
-        "${caps}+F2" = "exec brightnessctl -c backlight s +10%";
         # Power button is remapped to KEY_DELETE in mac/default.nix; ignore raw XF86PowerOff in live sessions.
         "XF86PowerOff" = "nop";
       };
@@ -608,21 +616,7 @@ in
           {
             profile = {
               name = "docked-triple";
-              outputs = [
-                {
-                  criteria = aocDesc;
-                  status = "enable";
-                  mode = "2560x1440@74.994Hz";
-                  scale = 1.0;
-                  position = "0,0";
-                }
-                {
-                  criteria = viewsonicDesc;
-                  status = "enable";
-                  mode = "2560x1440@74.999Hz";
-                  scale = 1.0;
-                  position = "2560,0";
-                }
+              outputs = dualExternalOutputs ++ [
                 {
                   criteria = "eDP-1";
                   status = "enable";
@@ -639,22 +633,7 @@ in
           {
             profile = {
               name = "desktop-dual";
-              outputs = [
-                {
-                  criteria = aocDesc;
-                  status = "enable";
-                  mode = "2560x1440@74.994Hz";
-                  scale = 1.0;
-                  position = "0,0";
-                }
-                {
-                  criteria = viewsonicDesc;
-                  status = "enable";
-                  mode = "2560x1440@74.999Hz";
-                  scale = 1.0;
-                  position = "2560,0";
-                }
-              ];
+              outputs = dualExternalOutputs;
               exec = [ "${swayLayout} desktop-dual" ];
             };
           }

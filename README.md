@@ -23,7 +23,7 @@ nixos-rebuild switch --sudo --flake .#desktop
 # Update flake inputs (or use profile helper: nxsflake)
 nix flake update
 
-# Sync repo via KeePassXC/gh token (profile helpers)
+# Sync repo (profile helpers)
 nixpull
 nixpush
 ```

@@ -2,6 +2,7 @@
   config,
   isMac,
   lib,
+  monitors,
   pkgs,
   ...
 }:
@@ -23,8 +24,6 @@ let
   wifitui = lib.getExe pkgs.wifitui;
   nmcli = lib.getExe' pkgs.networkmanager "nmcli";
   bluetui = lib.getExe pkgs.bluetui;
-
-  aocDesc = "AOC Q32V5CE VSANCJA000111";
 
   langScript = pkgs.writeShellScript "hud-lang" ''
     set -eu
@@ -153,7 +152,7 @@ let
         local outputs
         outputs="$(${swaymsg} -t get_outputs 2>/dev/null || true)"
         [ -n "$outputs" ] || return 0
-        ${jq} -r --arg aoc ${lib.escapeShellArg aocDesc} '
+        ${jq} -r --arg aoc ${lib.escapeShellArg monitors.aoc} '
           [ .[] | select(.active) ] as $act
           | first(
               ($act[] | select(((.make // "") + " " + (.model // "") + " " + (.serial // "")) == $aoc) | .name),

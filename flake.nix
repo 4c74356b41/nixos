@@ -35,6 +35,11 @@
       ...
     }:
     let
+      monitors = {
+        aoc = "AOC Q32V5CE VSANCJA000111";
+        viewsonic = "ViewSonic Corporation VG2709U-2K XSR251000350";
+      };
+
       mkHost =
         {
           hostName,
@@ -43,10 +48,16 @@
           pkgsInput ? nixpkgs,
           isMac ? false,
         }:
+        let
+          pkgsUnstable = import nixpkgs-unstable {
+            inherit system;
+            config.allowUnfree = true;
+          };
+        in
         pkgsInput.lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit inputs isMac;
+            inherit inputs isMac pkgsUnstable;
           };
           modules = [
             ./configuration.nix
@@ -58,11 +69,12 @@
                 useGlobalPkgs = true;
                 useUserPackages = true;
                 extraSpecialArgs = {
-                  inherit inputs isMac;
-                  pkgsUnstable = import nixpkgs-unstable {
-                    inherit system;
-                    config.allowUnfree = true;
-                  };
+                  inherit
+                    inputs
+                    isMac
+                    pkgsUnstable
+                    monitors
+                    ;
                 };
                 users.sway.imports = [ ./home.nix ];
               };

@@ -37,7 +37,6 @@ let
     **/.nixos-test-history
 
     # OS Generated Files
-    .DS_Store
     *.DS_Store
     .DS_Store?
     ._*
@@ -140,25 +139,21 @@ let
     .venv/
 
     # Jupyter
-    .ipynb_checkpoints/
-    .ipynb_checkpoints
-    *.ipynb_checkpoints
+    *.ipynb_checkpoints/
 
     # Pytest
-    .pytest_cache/
+    *.pytest_cache/
     .coverage
     htmlcov/
     .cache
     nosetests.xml
     coverage.xml
     *.cover
-    *.pytest_cache/
     hypothesis/
 
     # Kubernetes/Helm
     *.kubeconfig
     .kube/
-    .kubeconfig
     values-local.yaml
     Chart.lock
     /charts
@@ -180,7 +175,6 @@ let
     *.exe
     *.exe~
     *.dll
-    *.dylib
     *.dylib*
 
     # Testing
@@ -202,7 +196,7 @@ in
 {
   home.file = {
     ".config/onedrive/config".text = ''
-      sync_dir = "/home/sway/dl"
+      sync_dir = "${config.home.homeDirectory}/dl"
       monitor_interval = "21600"
       skip_dir = "tb"
       skip_dir = "Pictures"
@@ -260,51 +254,20 @@ in
       }
 
       # nix
-      function Get-NixGitHubToken {
-        # asks the git credential helper (KeePassXC) for the GitHub PAT, falling back to gh CLI
-        if (Test-Path "$HOME/.config/git-credential-keepassxc") {
-          $prevPrompt = $env:GIT_TERMINAL_PROMPT
-          $env:GIT_TERMINAL_PROMPT = "0"
-          try {
-            $out = "protocol=https`nhost=github.com`nusername=4c74356b41`n`n" | git credential fill 2>$null
-            $line = $out | Where-Object { $_ -like 'password=*' }
-            if ($line) { return ($line -replace '^password=', "") }
-          }
-          finally {
-            if ($null -eq $prevPrompt) { Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue }
-            else { $env:GIT_TERMINAL_PROMPT = $prevPrompt }
-          }
-        }
-        $ghToken = gh auth token 2>$null
-        if ($LASTEXITCODE -eq 0 -and $ghToken) { return $ghToken.Trim() }
-        throw 'No GitHub token from KeePassXC (unlock/configure git-credential-keepassxc) or gh CLI'
-      }
       function Get-NixosRepoPath {
         if (Test-Path "$HOME/personal/nixos/flake.nix") { "$HOME/personal/nixos" }
         elseif (Test-Path "$HOME/nixos/flake.nix") { "$HOME/nixos" }
         else { throw "NixOS flake repo not found in $HOME/personal/nixos or $HOME/nixos" }
       }
-      function Invoke-NixGit {
-        $env:NIX_GH_TOKEN = Get-NixGitHubToken
-        Push-Location (Get-NixosRepoPath)
-        try {
-          git -c credential.helper= -c 'credential.helper=!f() { printf "username=4c74356b41\npassword=%s\n" "$NIX_GH_TOKEN"; }; f' @args
-        }
-        finally {
-          Pop-Location
-          Remove-Item Env:NIX_GH_TOKEN -ErrorAction SilentlyContinue
-        }
-      }
-      function nixpull { Invoke-NixGit pull --ff-only @args }
-      function nixpush { Invoke-NixGit push @args }
+      function nixpull { git -C (Get-NixosRepoPath) pull --ff-only @args }
+      function nixpush { git -C (Get-NixosRepoPath) push @args }
       New-Alias -Name nxspull -Value nixpull
       New-Alias -Name nxspush -Value nixpush
       # runs as user: only writes flake.lock in the repo, so no root needed
       function nxsflake {
-        $env:NIX_CONFIG = "access-tokens = github.com=$(Get-NixGitHubToken)"
         Push-Location (Get-NixosRepoPath)
         try { nix flake update @args }
-        finally { Pop-Location; Remove-Item Env:NIX_CONFIG -ErrorAction SilentlyContinue }
+        finally { Pop-Location }
       }
       # evaluates/builds as user, --sudo elevates only for activation
       function nxsswitch {

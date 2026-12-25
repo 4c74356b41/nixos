@@ -3,6 +3,7 @@
   inputs,
   lib,
   pkgs,
+  pkgsUnstable,
   ...
 }:
 {
@@ -12,6 +13,7 @@
 
   time.timeZone = "Asia/Dubai";
   documentation.nixos.enable = false;
+  fonts.packages = [ pkgs.nerd-fonts.jetbrains-mono ];
 
   nix = {
     gc = {
@@ -94,7 +96,7 @@
         "PasswordManagerEnabled" = false;
         "SyncDisabled" = true;
         "HomepageLocation" = "https://youtube.com";
-        "DownloadDirectory" = "/home/sway/downloads";
+        "DownloadDirectory" = "${config.users.users.sway.home}/downloads";
         "ManagedBookmarks" = [
           { toplevel_name = "Managed"; }
           {
@@ -165,34 +167,30 @@
       };
     };
     onedrive.enable = true;
-    pipewire =
-      let
-        pkgsUnstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-      in
-      {
+    pipewire = {
+      enable = true;
+      package = pkgsUnstable.pipewire;
+      alsa.enable = true;
+      pulse.enable = true;
+      wireplumber = {
         enable = true;
-        package = pkgsUnstable.pipewire;
-        alsa.enable = true;
-        pulse.enable = true;
-        wireplumber = {
-          enable = true;
-          package = pkgsUnstable.wireplumber;
-          extraConfig = {
-            "10-bluez" = {
-              "monitor.bluez.properties" = {
-                # TODO: revert enable-msbc=false once A2DP<->HFP drop root cause is captured via btmon (CVSD still drops on btcentauri_t6050)
-                "bluez5.enable-msbc" = false;
-                "bluez5.enable-hw-volume" = true;
-              };
+        package = pkgsUnstable.wireplumber;
+        extraConfig = {
+          "10-bluez" = {
+            "monitor.bluez.properties" = {
+              # TODO: revert enable-msbc=false once A2DP<->HFP drop root cause is captured via btmon (CVSD still drops on btcentauri_t6050)
+              "bluez5.enable-msbc" = false;
+              "bluez5.enable-hw-volume" = true;
             };
-            "11-bluetooth-policy" = {
-              "wireplumber.settings" = {
-                "bluetooth.autoswitch-to-headset-profile" = true;
-              };
+          };
+          "11-bluetooth-policy" = {
+            "wireplumber.settings" = {
+              "bluetooth.autoswitch-to-headset-profile" = true;
             };
           };
         };
       };
+    };
     resolved.enable = true;
     gvfs.enable = true;
     dbus.enable = true;
@@ -295,11 +293,6 @@
     enable = true;
     memoryPercent = 60;
     memoryMax = 16 * 1024 * 1024 * 1024;
-  };
-
-  xdg.portal = {
-    enable = true;
-    wlr.enable = true;
   };
 
   virtualisation = {
