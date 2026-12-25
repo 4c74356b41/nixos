@@ -211,6 +211,7 @@ in
       skip_dir = "ArrowBackup"
       skip_dir = "minimal-rom"
       skip_dir = "tanzanite-keys"
+      skip_dir = "Scan"
     '';
 
     ".config/git/config".text = ''
