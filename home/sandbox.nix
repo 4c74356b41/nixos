@@ -74,7 +74,12 @@ let
         [ -S "$pw_sock" ] && bwrap_args+=(--ro-bind "$pw_sock" "$pw_sock")
         # Bind the directory (not the socket file) so recreated pulse/native inodes
         # stay visible inside the sandbox after pipewire-pulse.socket restarts.
-        [ -d "$pulse_dir" ] && bwrap_args+=(--ro-bind "$pulse_dir" "$pulse_dir")
+        # Set PULSE_SERVER explicitly so libpulse connects directly without running
+        # pa_make_secure_dir() on the read-only 0755 pulse directory (EROFS).
+        [ -d "$pulse_dir" ] && bwrap_args+=(
+          --ro-bind "$pulse_dir" "$pulse_dir"
+          --setenv PULSE_SERVER "unix:$pulse_dir/native"
+        )
         ${lib.concatMapStringsSep "\n        " (
           p: ''[ -d ${lib.escapeShellArg p} ] && bwrap_args+=(--tmpfs ${lib.escapeShellArg p})''
         ) maskPaths}
