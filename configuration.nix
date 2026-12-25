@@ -150,6 +150,8 @@
     };
   };
 
+  environment.systemPackages = [ pkgs.onedrive ];
+
   security = {
     rtkit.enable = true;
     # PAM service for hyprlock; keep fprintAuth off because hyprlock talks to
@@ -166,7 +168,6 @@
         command = "${lib.getExe pkgs.tuigreet} --asterisks --user-menu --user-menu-min-uid 1000 --user-menu-max-uid 1001 --cmd sway";
       };
     };
-    onedrive.enable = true;
     pipewire = {
       enable = true;
       package = pkgsUnstable.pipewire;
@@ -192,8 +193,20 @@
   };
 
   systemd = {
-    # Avoid crash-looping before interactive `onedrive` login creates refresh_token.
-    user.services."onedrive@".unitConfig.ConditionPathExists = "%h/.config/%i/refresh_token";
+    # Use the upstream user unit shipped by pkgs.onedrive directly (avoiding
+    # NixOS's extra onedrive-launcher + onedrive@ wrapper units), guarded on
+    # refresh_token so it doesn't crash-loop before interactive `onedrive` login.
+    packages = [
+      (pkgs.runCommand "onedrive-user-unit" { } ''
+        mkdir -p "$out/lib/systemd/user"
+        ln -s "${pkgs.onedrive}/share/systemd/user/onedrive.service" "$out/lib/systemd/user/onedrive.service"
+      '')
+    ];
+    user.services.onedrive = {
+      overrideStrategy = "asDropin";
+      wantedBy = [ "default.target" ];
+      unitConfig.ConditionPathExists = "%h/.config/onedrive/refresh_token";
+    };
 
     services = {
       greetd.serviceConfig = {
