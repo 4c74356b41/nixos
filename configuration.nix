@@ -175,20 +175,6 @@
       wireplumber = {
         enable = true;
         package = pkgsUnstable.wireplumber;
-        extraConfig = {
-          "10-bluez" = {
-            "monitor.bluez.properties" = {
-              # TODO: revert enable-msbc=false once A2DP<->HFP drop root cause is captured via btmon (CVSD still drops on btcentauri_t6050)
-              "bluez5.enable-msbc" = false;
-              "bluez5.enable-hw-volume" = true;
-            };
-          };
-          "11-bluetooth-policy" = {
-            "wireplumber.settings" = {
-              "bluetooth.autoswitch-to-headset-profile" = true;
-            };
-          };
-        };
       };
     };
     resolved.enable = true;
