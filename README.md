@@ -1,26 +1,35 @@
 # nixos
 
-Personal NixOS + Home Manager flake for two hosts:
-- **`desktop`** (`x86_64-linux`): dual-monitor workstation (OpenClaw + Balancio)
-- **`mac`** (`aarch64-linux`): Apple Silicon MacBook running `nixos-aurora` (Sway + `kanshi` 1/2/3-screen profiles + Touch ID via `hyprlock`)
+Personal NixOS + Home Manager flake (Sway, `pwsh`, KeePassXC, bwrap-sandboxed apps) for two hosts:
 
-## Common Commands
+- **`desktop`** (`x86_64-linux`): workstation (`openclaw`, `balancio-serve` over Tailscale Serve)
+- **`mac`** (`aarch64-linux`): Apple Silicon MacBook running `nixos-aurora` (`kanshi` 1/2/3-screen profiles, `hyprlock` Touch ID, `ollama-vulkan`)
 
-```bash
-# Rebuild current host
-sudo nixos-rebuild switch --flake .#mac
-sudo nixos-rebuild switch --flake .#desktop
+## Layout
 
-# Update flake inputs
+- `flake.nix` — inputs and `desktop` / `mac` host definitions
+- `configuration.nix` — shared NixOS system configuration
+- `home.nix`, `home/` — shared Home Manager config (`sway`, `hud`, `sandbox`, `aerc`, `programs`, `dotfiles`)
+- `desktop/`, `mac/` — host-specific modules, hardware config, and patches
+- `scripts/` — session/setup helper scripts
+
+## Commands
+
+```powershell
+# Rebuild current host (or use profile helper: nxsswitch)
+nixos-rebuild switch --sudo --flake .#mac
+nixos-rebuild switch --sudo --flake .#desktop
+
+# Update flake inputs (or use profile helper: nxsflake)
 nix flake update
+
+# Sync repo via KeePassXC/gh token (profile helpers)
+nixpull
+nixpush
 ```
 
-## Manual / One-Time Setup Notes
+## One-Time Setup Notes
 
-- **KeePassXC Secret Service (FDO Secrets)**:
-  - Open KeePassXC → **Tools → Settings → Secret Service Integration** → enable it and expose your secret group.
-  - Used by `gh` (`gh:github.com`), VS Code (`password-store = "gnome-libsecret"`), and `aerc`/`mail-sync` (mail entries in the exposed group).
-- **Apple Silicon (`mac`)**:
-  - `aurora` input is intentionally **not** set to `follows = "nixpkgs"` so Aurora's binary cache hits for kernel and Mesa instead of building locally.
-- **Desktop-only services**:
-  - `openclaw` (`home/openclaw.nix`) and `balancio-serve` are imported only in `desktop/default.nix`.
+- **KeePassXC**: enable **Tools → Settings → Secret Service Integration** and expose the secret group (used by `gh`, VS Code, `aerc`/`mail-sync`, and `git-credential-keepassxc`).
+- **OneDrive**: run `onedrive` interactively once to generate `~/.config/onedrive/refresh_token` before the user service starts.
+- **Apple Silicon (`mac`)**: `aurora` intentionally does **not** follow `nixpkgs` so kernel and Mesa hit Aurora's binary cache.
