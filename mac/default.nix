@@ -27,19 +27,6 @@
       sway-unwrapped = prev.sway-unwrapped.overrideAttrs (old: {
         mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwerror=false" ];
       });
-      # Backport PipeWire 1.6.12 bluez5 fixes (error_count reset, async node
-      # removal race with WirePlumber 0.5.17+, unique device/transport serial)
-      # onto aurora-pipewire while keeping all of Aurora's audio/HDMI patches.
-      aurora-pipewire = prev.aurora-pipewire.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          ./patches/pipewire/0001-reset-error-count.patch
-          ./patches/pipewire/0002-async-remove-node.patch
-          ./patches/pipewire/0003-unique-serial.patch
-        ];
-      });
-      # WirePlumber 0.5.21 from nixpkgs-unstable (bluez device tracking &
-      # loopback bound-ID fixes).
-      inherit (inputs.nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}) wireplumber;
     })
   ];
 
@@ -116,7 +103,7 @@
     kernelModules = [ "uinput" ];
 
     # MacBook Pro keyboard ergonomics for PC/Sway muscle memory:
-    # - fnmode=2: F1-F12 by default (Alt+F4, Mod4+Shift+F9..F12 work directly);
+    # - fnmode=2: F1-F12 by default (Alt+F4, Caps+F1..F12 work directly);
     #   hold Fn for media/brightness keys.
     # - swap_fn_leftctrl=1 & swap_opt_cmd=1: bottom-left row becomes
     #   [Ctrl] [Fn] [Win/Mod4] [Alt/Mod1] [Space] (standard PC laptop order).
@@ -146,8 +133,8 @@
     power-profiles-daemon.enable = true;
     upower.enable = true;
 
-    # Never suspend/sleep: closing the lid (on battery, AC, or docked) or
-    # pressing sleep/hibernate keys performs a graceful system shutdown.
+    # Never suspend/sleep: lid close is ignored by logind (Sway turns displays
+    # off via dpms), and sleep/hibernate keys perform a graceful shutdown.
     # The power/Touch ID button is rebound to Delete below (holding it ~10s still
     # triggers SMC hardware poweroff in an emergency).
     logind.settings.Login = {
@@ -160,10 +147,6 @@
       HandleHibernateKey = "poweroff";
       LidSwitchIgnoreInhibited = "yes";
     };
-
-    # Tell libinput to ignore raw macsmc-input events so Sway only sees the
-    # translated KEY_DELETE from the virtual keyboard below, while logind
-    # (HandleLidSwitch) and fprintd keep direct access to SW_LID / Touch ID.
   };
 
   systemd = {

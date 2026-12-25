@@ -287,9 +287,6 @@ in
 
       output =
         lib.optionalAttrs isMac {
-          "Unknown-1" = {
-            scale = "2";
-          };
           "eDP-1" = {
             scale = "2";
             adaptive_sync = "on";
@@ -396,7 +393,6 @@ in
             "1" = [ "foot" ];
             "2" = [
               "org.telegram.desktop"
-              "com.rtosta.zapzap"
               "zapzap"
             ];
             "3" = [

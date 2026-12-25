@@ -83,8 +83,6 @@
       ]
       ++ (with pkgsUnstable; [
         yt-dlp
-        # claude-code
-        # codex
         rtk
       ]);
   };

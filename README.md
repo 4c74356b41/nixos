@@ -10,7 +10,7 @@ Personal NixOS + Home Manager flake (Sway, `pwsh`, KeePassXC, bwrap-sandboxed ap
 - `flake.nix` — inputs and `desktop` / `mac` host definitions
 - `configuration.nix` — shared NixOS system configuration
 - `home.nix`, `home/` — shared Home Manager config (`sway`, `hud`, `sandbox`, `aerc`, `programs`, `dotfiles`)
-- `desktop/`, `mac/` — host-specific modules, hardware config, and patches
+- `desktop/`, `mac/` — host-specific modules and hardware config
 - `scripts/` — session/setup helper scripts
 
 ## Commands

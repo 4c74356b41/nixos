@@ -248,7 +248,6 @@ in
             "editor.autoIndent" = "advanced";
             "editor.insertSpaces" = true;
             "editor.tabSize" = 2;
-            "editor.defaultFormatter" = "redhat.vscode-yaml";
           };
 
           # --- PowerShell ---
@@ -265,10 +264,6 @@ in
           "vim.useCtrlKeys" = false;
 
           # --- AI, Chat & Extensions ---
-          "azureTerraform.survey" = {
-            "surveyPromptDate" = "never";
-            "surveyPromptIgnoredCount" = 0;
-          };
           "chat.hookFilesLocations" = {
             ".claude/settings.json" = true;
             ".claude/settings.local.json" = true;
@@ -276,11 +271,6 @@ in
             "~/.agents/hooks" = true;
             "~/.claude/settings.json" = true;
             "~/.copilot/hooks" = true;
-          };
-          "chat.mcp.serverSampling" = {
-            "Azure MCP Server Provider: Azure MCP" = {
-              "allowedDuringChat" = true;
-            };
           };
           "extensions.ignoreRecommendations" = true;
           "github.copilot.nextEditSuggestions.enabled" = true;

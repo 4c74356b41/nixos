@@ -131,7 +131,6 @@ in
       pkg = pkgs.ksnip;
       shareNet = false;
     })
-    # TODO (2027-03): re-test Telegram Mini Apps on mac once newer Aurora/Mesa/WebKitGTK land.
     (mkBwrapApp {
       name = "telegram";
       pkg = pkgs.telegram-desktop;

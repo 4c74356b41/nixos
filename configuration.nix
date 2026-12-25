@@ -87,7 +87,6 @@
       wrapperFeatures.gtk = true;
       extraPackages = [ ]; # drop default swaylock/swayidle/wmenu; locker is hyprlock
     };
-    waybar.enable = false; # replaced by floating eww HUD in home/hud.nix
     helium = {
       enable = true;
       policies = {
@@ -166,28 +165,34 @@
       };
     };
     onedrive.enable = true;
-    pipewire = {
-      enable = true;
-      alsa.enable = true;
-      pulse.enable = true;
-      wireplumber = {
+    pipewire =
+      let
+        pkgsUnstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      in
+      {
         enable = true;
-        extraConfig = {
-          "10-bluez" = {
-            "monitor.bluez.properties" = {
-              # TODO: revert enable-msbc=false once A2DP<->HFP drop root cause is captured via btmon (CVSD still drops on btcentauri_t6050)
-              "bluez5.enable-msbc" = false;
-              "bluez5.enable-hw-volume" = true;
+        package = pkgsUnstable.pipewire;
+        alsa.enable = true;
+        pulse.enable = true;
+        wireplumber = {
+          enable = true;
+          package = pkgsUnstable.wireplumber;
+          extraConfig = {
+            "10-bluez" = {
+              "monitor.bluez.properties" = {
+                # TODO: revert enable-msbc=false once A2DP<->HFP drop root cause is captured via btmon (CVSD still drops on btcentauri_t6050)
+                "bluez5.enable-msbc" = false;
+                "bluez5.enable-hw-volume" = true;
+              };
             };
-          };
-          "11-bluetooth-policy" = {
-            "wireplumber.settings" = {
-              "bluetooth.autoswitch-to-headset-profile" = true;
+            "11-bluetooth-policy" = {
+              "wireplumber.settings" = {
+                "bluetooth.autoswitch-to-headset-profile" = true;
+              };
             };
           };
         };
       };
-    };
     resolved.enable = true;
     gvfs.enable = true;
     dbus.enable = true;
@@ -242,9 +247,9 @@
         '';
       };
 
-      # Before greetd / user sessions stop during shutdown (including lid-close
-      # poweroff), ask Sway to close GUI windows cleanly so browsers/apps save
-      # session state without "didn't shut down properly" banners.
+      # Before greetd / user sessions stop during shutdown, ask Sway to close
+      # GUI windows cleanly so browsers/apps save session state without
+      # "didn't shut down properly" banners.
       # Never restart/stop on nixos-rebuild switch, and guard ExecStop on actual
       # system shutdown so rebuilding never kills live Sway workspaces.
       graceful-sway-shutdown = {
