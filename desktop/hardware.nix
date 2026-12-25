@@ -41,12 +41,7 @@
     ];
   };
 
-  swapDevices = [
-    {
-      device = "/swapfile";
-      size = 32 * 1024; # MiB
-    }
-  ];
+  swapDevices = [ ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
@@ -57,6 +52,5 @@
     };
     cpu.amd.updateMicrocode = true;
     enableRedistributableFirmware = true;
-    ledger.enable = true;
   };
 }

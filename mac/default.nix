@@ -134,8 +134,6 @@
     "w /sys/class/drm/card0/device/gpu_mem_limit_pct - - - - 85"
   ];
 
-  zramSwap.enable = true;
-
   services = {
     # Disk is already unlocked via LUKS passphrase at boot, so auto-start Sway
     # once instead of prompting for a second password at tuigreet
@@ -332,22 +330,10 @@
       ollama = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.ollama-vulkan;
     in
     {
-      services.polkit-gnome.enable = true;
-      home = {
-        packages = [
-          pkgs.brightnessctl
-          ollama
-        ];
-        pointerCursor = {
-          enable = true;
-          package = pkgs.adwaita-icon-theme;
-          name = "Adwaita";
-          size = 24;
-          sway.enable = true;
-          gtk.enable = true;
-          x11.enable = true;
-        };
-      };
+      home.packages = [
+        pkgs.brightnessctl
+        ollama
+      ];
       systemd.user.services.ollama = {
         Unit = {
           Description = "Ollama local LLM server";

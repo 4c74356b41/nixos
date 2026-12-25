@@ -155,6 +155,26 @@ let
           assign_ws "$ws" "$aoc" "$viewsonic" eDP-1
         done
         ;;
+      desktop-single)
+        primary="$(${pkgs.jq}/bin/jq -r '.[] | select(.active) | .name' <<<"$outputs_json" | head -n1)"
+        [ -n "$primary" ] || exit 0
+        for ws in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          assign_ws "$ws" "$primary"
+        done
+        ;;
+      desktop-dual)
+        aoc="$(find_output_by_desc "${aocDesc}")"
+        viewsonic="$(find_output_by_desc "${viewsonicDesc}")"
+        if [ -z "$aoc" ] || [ -z "$viewsonic" ]; then
+          exit 0
+        fi
+        for ws in 1 2 3 4 5 6; do
+          assign_ws "$ws" "$viewsonic" "$aoc"
+        done
+        for ws in 7 8 9 10 11 12; do
+          assign_ws "$ws" "$aoc" "$viewsonic"
+        done
+        ;;
     esac
 
     if [ "$moved" -eq 1 ]; then
@@ -266,30 +286,15 @@ in
       ];
 
       output =
-        (
-          if isMac then
-            {
-              "Unknown-1" = {
-                scale = "2";
-              };
-              "eDP-1" = {
-                scale = "2";
-                adaptive_sync = "on";
-              };
-            }
-          else
-            # UAE dual-monitor setup (HDMI-A-1 left, DP-7 right):
-            {
-              "HDMI-A-1" = {
-                mode = "2560x1440@74.968Hz";
-                position = "0,0";
-              };
-              "DP-7" = {
-                mode = "2560x1440@74.999Hz";
-                position = "2560,0";
-              };
-            }
-        )
+        lib.optionalAttrs isMac {
+          "Unknown-1" = {
+            scale = "2";
+          };
+          "eDP-1" = {
+            scale = "2";
+            adaptive_sync = "on";
+          };
+        }
         // {
           "*" = {
             bg = "#000000 solid_color";
@@ -312,10 +317,12 @@ in
           "${waitForKeepassxc} --wait-keypass foot --app-id=aerc -T aerc aerc"
           "${waitForKeepassxc} --wait-keypass code"
         ]
-        ++ lib.optional isMac {
-          command = "kanshictl reload || true";
-          always = true;
-        };
+        ++ [
+          {
+            command = "kanshictl reload || true";
+            always = true;
+          }
+        ];
 
       input = {
         "type:keyboard" = {
@@ -373,8 +380,8 @@ in
             "eDP-1"
           ] (lib.range 8 12))
         else
-          (assignWorkspaces "DP-7" (lib.range 1 6)) # Win + nav (Right)
-          ++ (assignWorkspaces "HDMI-A-1" (lib.range 7 12)); # Caps + nav (Left)
+          (assignWorkspaces [ viewsonicDesc "DP-7" aocDesc "HDMI-A-1" ] (lib.range 1 6)) # Win + nav (Right)
+          ++ (assignWorkspaces [ aocDesc "HDMI-A-1" viewsonicDesc "DP-7" ] (lib.range 7 12)); # Caps + nav (Left)
 
       assigns =
         lib.mapAttrs
@@ -481,63 +488,57 @@ in
         End = 8;
         Delete = 9;
       }
+      # Shared keyboard-agnostic workspace & media/window binds (keeps Mod4+Space free for XKB US/RU toggle).
+      // {
+        "${mod}+m" = "focus mode_toggle";
+        "${caps}+F3" = "exec ${windowSwitcher}";
+        "${caps}+F4" = "exec ${menuCommand}";
+        "${caps}+F5" = "exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+        "${caps}+F7" = "exec playerctl previous";
+        "${caps}+F8" = "exec playerctl play-pause";
+        "${caps}+F9" = "exec playerctl next";
+        "${caps}+F10" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+        "${caps}+F11" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-";
+        "${caps}+F12" = "exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+'";
+      }
+      // mkWorkspaceBinds mod {
+        "1" = 1;
+        "2" = 2;
+        "3" = 3;
+        "4" = 4;
+        "5" = 5;
+        "6" = 6;
+        "7" = 7;
+        "8" = 8;
+        "9" = 9;
+        "0" = 10;
+      }
+      // mkWorkspaceBinds caps {
+        q = 7;
+        w = 8;
+        e = 9;
+        r = 10;
+        t = 11;
+        y = 12;
+      }
       // lib.optionalAttrs (!isMac) {
         "${mod}+Shift+F12" = "exec systemctl poweroff";
         "${mod}+Shift+F11" = "exec systemctl reboot";
         "${mod}+Shift+F10" = "exec systemctl suspend";
-        "${mod}+space" = "focus mode_toggle";
       }
-      // lib.optionalAttrs isMac (
-        {
-          # Keep Mod4+Space free for XKB US/RU layout toggle (grp:win_space_toggle).
-          "${mod}+m" = "focus mode_toggle";
-          # Display & keyboard backlight
-          "XF86MonBrightnessUp" = "exec brightnessctl -c backlight s +10%";
-          "XF86MonBrightnessDown" = "exec brightnessctl -c backlight s 10%-";
-          "XF86KbdBrightnessUp" = kbdBrightnessUp;
-          "XF86KbdBrightnessDown" = kbdBrightnessDown;
-          "Shift+XF86MonBrightnessUp" = kbdBrightnessUp;
-          "Shift+XF86MonBrightnessDown" = kbdBrightnessDown;
-          # Caps (Hyper/Mod3) + F1..F12 matching the printed MacBook icons.
-          # F5 (dictation mic) toggles mic mute (no dictation daemon configured).
-          # F6 toggles Bluetooth (bound in shared keybindings).
-          "${caps}+F1" = "exec brightnessctl -c backlight s 10%-";
-          "${caps}+F2" = "exec brightnessctl -c backlight s +10%";
-          "${caps}+F3" = "exec ${windowSwitcher}";
-          "${caps}+F4" = "exec ${menuCommand}";
-          "${caps}+F5" = "exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
-          "${caps}+F7" = "exec playerctl previous";
-          "${caps}+F8" = "exec playerctl play-pause";
-          "${caps}+F9" = "exec playerctl next";
-          "${caps}+F10" = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-          "${caps}+F11" = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-";
-          "${caps}+F12" = "exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 && wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+'";
-          # Power button is remapped to KEY_DELETE in mac/default.nix; ignore raw XF86PowerOff in live sessions.
-          "XF86PowerOff" = "nop";
-        }
-        # MacBook keyboard has no dedicated Home/End/PgUp/PgDn/Ins/Del cluster:
-        # Mod4+1..9,0 for workspaces 1-10, Caps(Hyper)+q/w/e/r/t/y for workspaces 7-12.
-        // mkWorkspaceBinds mod {
-          "1" = 1;
-          "2" = 2;
-          "3" = 3;
-          "4" = 4;
-          "5" = 5;
-          "6" = 6;
-          "7" = 7;
-          "8" = 8;
-          "9" = 9;
-          "0" = 10;
-        }
-        // mkWorkspaceBinds caps {
-          q = 7;
-          w = 8;
-          e = 9;
-          r = 10;
-          t = 11;
-          y = 12;
-        }
-      );
+      // lib.optionalAttrs isMac {
+        # Display & keyboard backlight
+        "XF86MonBrightnessUp" = "exec brightnessctl -c backlight s +10%";
+        "XF86MonBrightnessDown" = "exec brightnessctl -c backlight s 10%-";
+        "XF86KbdBrightnessUp" = kbdBrightnessUp;
+        "XF86KbdBrightnessDown" = kbdBrightnessDown;
+        "Shift+XF86MonBrightnessUp" = kbdBrightnessUp;
+        "Shift+XF86MonBrightnessDown" = kbdBrightnessDown;
+        "${caps}+F1" = "exec brightnessctl -c backlight s 10%-";
+        "${caps}+F2" = "exec brightnessctl -c backlight s +10%";
+        # Power button is remapped to KEY_DELETE in mac/default.nix; ignore raw XF86PowerOff in live sessions.
+        "XF86PowerOff" = "nop";
+      };
 
       modes.resize = {
         Left = "resize shrink width 10px";
@@ -548,7 +549,7 @@ in
         Escape = "mode default";
       };
     };
-    extraConfig = ''
+    extraConfig = lib.optionalString isMac ''
       bindswitch --locked lid:on output * dpms off
       bindswitch --locked lid:off output * dpms on
       bindgesture {
@@ -569,71 +570,111 @@ in
     done
   '';
 
-  services.kanshi = lib.mkIf isMac {
+  services.kanshi = {
     enable = true;
     systemdTarget = "sway-session.target";
-    settings = [
-      {
-        profile = {
-          name = "undocked";
-          outputs = [
-            {
-              criteria = "eDP-1";
-              status = "enable";
-              scale = 2.0;
-              position = "0,0";
-            }
-          ];
-          exec = [ "${swayLayout} single" ];
-        };
-      }
-      {
-        profile = {
-          name = "docked-dual";
-          outputs = [
-            {
-              criteria = "*";
-              status = "enable";
-              position = "0,0";
-            }
-            {
-              criteria = "eDP-1";
-              status = "enable";
-              scale = 2.0;
-              position = "524,1440";
-            }
-          ];
-          exec = [ "${swayLayout} dual" ];
-        };
-      }
-      {
-        profile = {
-          name = "docked-triple";
-          outputs = [
-            {
-              criteria = aocDesc;
-              status = "enable";
-              mode = "2560x1440@74.994Hz";
-              scale = 1.0;
-              position = "0,0";
-            }
-            {
-              criteria = viewsonicDesc;
-              status = "enable";
-              mode = "2560x1440@74.999Hz";
-              scale = 1.0;
-              position = "2560,0";
-            }
-            {
-              criteria = "eDP-1";
-              status = "enable";
-              scale = 2.0;
-              position = "1804,1440";
-            }
-          ];
-          exec = [ "${swayLayout} triple" ];
-        };
-      }
-    ];
+    settings =
+      if isMac then
+        [
+          {
+            profile = {
+              name = "undocked";
+              outputs = [
+                {
+                  criteria = "eDP-1";
+                  status = "enable";
+                  scale = 2.0;
+                  position = "0,0";
+                }
+              ];
+              exec = [ "${swayLayout} single" ];
+            };
+          }
+          {
+            profile = {
+              name = "docked-dual";
+              outputs = [
+                {
+                  criteria = "*";
+                  status = "enable";
+                  position = "0,0";
+                }
+                {
+                  criteria = "eDP-1";
+                  status = "enable";
+                  scale = 2.0;
+                  position = "524,1440";
+                }
+              ];
+              exec = [ "${swayLayout} dual" ];
+            };
+          }
+          {
+            profile = {
+              name = "docked-triple";
+              outputs = [
+                {
+                  criteria = aocDesc;
+                  status = "enable";
+                  mode = "2560x1440@74.994Hz";
+                  scale = 1.0;
+                  position = "0,0";
+                }
+                {
+                  criteria = viewsonicDesc;
+                  status = "enable";
+                  mode = "2560x1440@74.999Hz";
+                  scale = 1.0;
+                  position = "2560,0";
+                }
+                {
+                  criteria = "eDP-1";
+                  status = "enable";
+                  scale = 2.0;
+                  position = "1804,1440";
+                }
+              ];
+              exec = [ "${swayLayout} triple" ];
+            };
+          }
+        ]
+      else
+        [
+          {
+            profile = {
+              name = "desktop-dual";
+              outputs = [
+                {
+                  criteria = aocDesc;
+                  status = "enable";
+                  mode = "2560x1440@74.994Hz";
+                  scale = 1.0;
+                  position = "0,0";
+                }
+                {
+                  criteria = viewsonicDesc;
+                  status = "enable";
+                  mode = "2560x1440@74.999Hz";
+                  scale = 1.0;
+                  position = "2560,0";
+                }
+              ];
+              exec = [ "${swayLayout} desktop-dual" ];
+            };
+          }
+          {
+            profile = {
+              name = "desktop-single";
+              outputs = [
+                {
+                  criteria = "*";
+                  status = "enable";
+                  position = "0,0";
+                }
+              ];
+              exec = [ "${swayLayout} desktop-single" ];
+            };
+          }
+        ];
   };
 }

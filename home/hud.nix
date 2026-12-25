@@ -24,7 +24,7 @@ let
   nmcli = lib.getExe' pkgs.networkmanager "nmcli";
   bluetui = lib.getExe pkgs.bluetui;
 
-  monitor = if isMac then "eDP-1" else "HDMI-A-1";
+  aocDesc = "AOC Q32V5CE VSANCJA000111";
 
   langScript = pkgs.writeShellScript "hud-lang" ''
     set -eu
@@ -147,10 +147,44 @@ let
       ${sleep} 0.1
     done
 
+    ${lib.optionalString (!isMac) ''
+      current_screen=""
+      pick_screen() {
+        local outputs
+        outputs="$(${swaymsg} -t get_outputs 2>/dev/null || true)"
+        [ -n "$outputs" ] || return 0
+        ${jq} -r --arg aoc ${lib.escapeShellArg aocDesc} '
+          [ .[] | select(.active) ] as $act
+          | first(
+              ($act[] | select(((.make // "") + " " + (.model // "") + " " + (.serial // "")) == $aoc) | .name),
+              ($act[] | select(.name == "HDMI-A-1") | .name),
+              ($act[0].name // empty)
+            ) // empty
+        ' <<<"$outputs"
+      }
+    ''}
+
     open_hud() {
-      ${eww} active-windows 2>/dev/null | ${grep} -q '^hud:' \
-        || ${eww} open hud >/dev/null 2>&1 \
-        || true
+      ${
+        if isMac then
+          ''
+            ${eww} active-windows 2>/dev/null | ${grep} -q '^hud:' \
+              || ${eww} open hud >/dev/null 2>&1 \
+              || true
+          ''
+        else
+          ''
+            local target
+            target="$(pick_screen || true)"
+            [ -n "$target" ] || return 0
+            if [ "$target" != "$current_screen" ] || ! ${eww} active-windows 2>/dev/null | ${grep} -q '^hud:'; then
+              ${eww} close hud >/dev/null 2>&1 || true
+              if ${eww} open hud --screen "$target" >/dev/null 2>&1; then
+                current_screen="$target"
+              fi
+            fi
+          ''
+      }
     }
     open_hud
 
@@ -188,7 +222,7 @@ in
         ''}
 
         (defwindow hud
-          :monitor "${monitor}"
+          ${lib.optionalString isMac '':monitor "eDP-1"''}
           :geometry (geometry :x "${if isMac then "849px" else "4px"}"
                               :y "1px"
                               :anchor "top right")

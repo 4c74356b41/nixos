@@ -1,21 +1,4 @@
 {
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-let
-  balancioDirectory = "${config.users.users.sway.home}/personal/balancio";
-  balancioFiles = [
-    "index.html"
-    "finances.json"
-    "btc-plan.js"
-    "farside-flows.js"
-    "btc-history.js"
-    "cycle-valuation.js"
-  ];
-in
-{
   imports = [
     ./hardware.nix
   ];
@@ -24,43 +7,4 @@ in
     systemd-boot.enable = true;
     efi.canTouchEfiVariables = true;
   };
-
-  services.tailscale.enable = true;
-
-  systemd = {
-    services.balancio-serve = {
-      description = "Publish Balancio files through Tailscale Serve";
-      wantedBy = [ "multi-user.target" ];
-      requires = [ "tailscaled.service" ];
-      after = [ "tailscaled.service" ];
-      unitConfig.RequiresMountsFor = balancioDirectory;
-      serviceConfig = {
-        Type = "oneshot";
-        StateDirectory = "balancio-serve";
-        StateDirectoryMode = "0700";
-      };
-      script = ''
-        source=${lib.escapeShellArg balancioDirectory}
-        for name in ${lib.escapeShellArgs balancioFiles}; do
-          if [ ! -f "$source/$name" ] || [ -L "$source/$name" ]; then
-            printf 'Missing regular Balancio file: %s\n' "$source/$name" >&2
-            exit 1
-          fi
-        done
-
-        ${lib.getExe pkgs.rsync} --recursive --times --checksum --delete-excluded \
-          ${lib.escapeShellArgs (map (name: "--include=/${name}") balancioFiles)} --exclude='*' \
-          -- "$source/" "$STATE_DIRECTORY/"
-        ${lib.getExe config.services.tailscale.package} serve --yes --bg --https=443 --set-path=/ "$STATE_DIRECTORY"
-      '';
-    };
-
-    paths.balancio-serve = {
-      description = "Watch Balancio files for changes";
-      wantedBy = [ "multi-user.target" ];
-      pathConfig.PathChanged = map (name: "${balancioDirectory}/${name}") balancioFiles;
-    };
-  };
-
-  home-manager.users.sway.imports = [ ../home/openclaw.nix ];
 }

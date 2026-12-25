@@ -14,11 +14,22 @@
     ./home/sway.nix
   ];
 
+  services.polkit-gnome.enable = true;
+
   home = {
     username = "sway";
     homeDirectory = "/home/sway";
     stateVersion = "26.05";
     sessionVariables.BROWSER = "helium";
+    pointerCursor = {
+      enable = true;
+      package = pkgs.adwaita-icon-theme;
+      name = "Adwaita";
+      size = 24;
+      sway.enable = true;
+      gtk.enable = true;
+      x11.enable = true;
+    };
     packages =
       with pkgs;
       [

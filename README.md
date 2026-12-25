@@ -2,7 +2,7 @@
 
 Personal NixOS + Home Manager flake (Sway, `pwsh`, KeePassXC, bwrap-sandboxed apps) for two hosts:
 
-- **`desktop`** (`x86_64-linux`): workstation (`openclaw`, `balancio-serve` over Tailscale Serve)
+- **`desktop`** (`x86_64-linux`): AMD workstation (`systemd-boot`, shared Sway/`kanshi` setup)
 - **`mac`** (`aarch64-linux`): Apple Silicon MacBook running `nixos-aurora` (`kanshi` 1/2/3-screen profiles, `hyprlock` Touch ID, `ollama-vulkan`)
 
 ## Layout

@@ -205,7 +205,6 @@
   systemd = {
     # Avoid crash-looping before interactive `onedrive` login creates refresh_token.
     user.services."onedrive@".unitConfig.ConditionPathExists = "%h/.config/%i/refresh_token";
-    user.services.onedrive.wantedBy = [ "default.target" ];
 
     services = {
       greetd.serviceConfig = {
@@ -285,6 +284,12 @@
         };
       };
     };
+  };
+
+  zramSwap = {
+    enable = true;
+    memoryPercent = 60;
+    memoryMax = 16 * 1024 * 1024 * 1024;
   };
 
   xdg.portal = {
