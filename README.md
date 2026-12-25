@@ -24,8 +24,8 @@ nixos-rebuild switch --sudo --flake .#desktop
 nix flake update
 
 # Sync repo (profile helpers)
-nixpull
-nixpush
+nxspull
+nxspush
 ```
 
 ## One-Time Setup Notes

@@ -259,10 +259,8 @@ in
         elseif (Test-Path "$HOME/nixos/flake.nix") { "$HOME/nixos" }
         else { throw "NixOS flake repo not found in $HOME/personal/nixos or $HOME/nixos" }
       }
-      function nixpull { git -C (Get-NixosRepoPath) pull --ff-only @args }
-      function nixpush { git -C (Get-NixosRepoPath) push @args }
-      New-Alias -Name nxspull -Value nixpull
-      New-Alias -Name nxspush -Value nixpush
+      function nxspull { git -C (Get-NixosRepoPath) pull --ff-only @args }
+      function nxspush { git -C (Get-NixosRepoPath) push @args }
       # runs as user: only writes flake.lock in the repo, so no root needed
       function nxsflake {
         Push-Location (Get-NixosRepoPath)
